@@ -19,7 +19,7 @@ test('inactive school cannot be assigned or published; existing inactive assignm
  const a=api({read:async parts=>snapshot(parts[0]==='students'?{accountType:'student',schoolId:'school-a'}:{...school,active:false})});await assert.rejects(c.saveSchoolAffiliation('uid','school-a',true,a),/Inactive/);await c.saveSchoolAffiliation('uid','school-a',false,a);await assert.rejects(c.saveSchoolAffiliation('uid','school-b',false,a),/Inactive/);
 });
 test('real activation helper checks the private consent operation token and latest directory data',async()=>{
- let profile={schoolId:'school-a',publicSchool:false,schoolConsentVersion:'new-token'},latest=school,writes=0;
+ let profile={schoolId:'school-a',active:true,publicSchool:false,schoolAttributionBlocked:false,schoolConsentVersion:'new-token'},latest=school,writes=0;
  const a={current:()=>true,profileRef:()=> 'profile',schoolRef:()=> 'school',run:callback=>callback({get:async ref=>snapshot(ref==='profile'?profile:latest),update:()=>{writes++}})};
  await assert.rejects(c.enableSchoolPermission('uid','school-a','old-token',school,a),/Affiliation changed/);assert.equal(writes,0);profile.schoolConsentVersion='old-token';await c.enableSchoolPermission('uid','school-a','old-token',school,a);assert.equal(writes,1);latest={...school,countryCode:'TR'};await assert.rejects(c.enableSchoolPermission('uid','school-a','old-token',school,a),/Affiliation changed/);
 });

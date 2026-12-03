@@ -10,8 +10,10 @@ export function validateStudentInput({code, name, password, schoolId=''}) {
 export async function provisionStudent(input, api) {
   const {code, name, password,schoolId} = validateStudentInput(input);
   if (!api.current()) throw Error('Administrator session changed. Sign in again.');
-  const session = api.open(); let user, attemptedProfile = false;
+  let user, attemptedProfile = false;
   const profile = {displayName: name, accountType: 'student', active: true,...schoolId?{schoolId,publicSchool:false}:{}};
+  if(schoolId&&api.schoolSettings){const settings=await api.schoolSettings(schoolId);if(!api.current())throw Error('Administrator session changed.');profile.publicSchool=settings.autoAttribution===true;profile.schoolAttributionBlocked=false}
+  const session = api.open();
   try {
     ({user} = await api.create(session.auth, `${code}@${session.accountDomain}`, password));
     if (!api.current()) throw Error('Administrator session changed. Student creation cancelled.');
@@ -25,7 +27,7 @@ export async function provisionStudent(input, api) {
         const saved = attemptedProfile ? await api.read(user.uid) : null;
         if (saved?.exists()) {
           const data = saved.data();
-          if (data.accountType === 'student' && data.displayName === name && data.active === true && (data.schoolId||'')===(schoolId||'') && data.publicSchool!==true) return {id: user.uid, code, ...profile};
+          if (data.accountType === 'student' && data.displayName === name && data.active === true && (data.schoolId||'')===(schoolId||'') && (data.publicSchool===true)===(profile.publicSchool===true) && (data.schoolAttributionBlocked===true)===(profile.schoolAttributionBlocked===true)) return {id: user.uid, code, ...profile};
           throw Error('Unexpected profile exists.');
         }
         await api.remove(user);
