@@ -658,7 +658,7 @@ test('encyclopedia limits and new traditions remain compatible with public publi
 
 // Private school directory, optional affiliation and consent-gated public argument copies.
 const consentToken='ABCDEFGHIJKLMNOPQRST';
-async function schoolFixture(){await seed({'schools/school-a':{name:'Synthetic School A',countryCode:'TR',active:true},'schools/school-b':{name:'Synthetic School B',countryCode:'RO',active:true},'students/prosecutor':{displayName:'Prosecutor',accountType:'student',active:true,schoolId:'school-a',publicSchool:false,schoolConsentVersion:consentToken}})}
+async function schoolFixture(){await seed({'schools/school-a':{name:'Synthetic School A',countryCode:'TR',active:true},'schools/school-b':{name:'Synthetic School B',countryCode:'RO',active:true},'students/prosecutor':{displayName:'Prosecutor',accountType:'student',active:true,schoolId:'school-a',publicSchool:false,schoolAttributionBlocked:false,schoolConsentVersion:consentToken}})}
 for(const uid of [null,'prosecutor','juror','other-teacher'])test(`${uid||'public'} cannot manage or enumerate school records`,async()=>{
  await schoolFixture();await assertFails(getDoc(ref(uid,'schools/school-a')));await assertFails(getDocs(collection(db(uid),'schools')));await assertFails(setDoc(ref(uid,'schools/new-school'),{name:'School',countryCode:'GR',active:true}));await assertFails(updateDoc(ref(uid,'schools/school-a'),{active:false}));await assertFails(deleteDoc(ref(uid,'schools/school-a')));
 });
@@ -760,4 +760,29 @@ test('public access follows active trial and never grants historical roster/priv
 
 test('bulk UI cannot bypass per-student roster consent with direct public-copy writes',async()=>{
  const batch=writeBatch(db(ADMIN));batch.set(ref(ADMIN,'trials/case-a/publicRoster/ABCDEFGHIJKLMNOPQRST'),rosterMember);batch.set(ref(ADMIN,'trials/case-a/publicRoster/ZYXWVUTSRQPONMLKJIHG'),{alias:'Defender',role:'defender',schoolName:'',countryCode:''});await assertFails(batch.commit());assert.equal((await getDocs(collection(db(null),'trials/case-a/publicRoster'))).size,0);await assertFails(setDoc(ref('other-teacher','trials/case-a/rosterPermissions/prosecutor'),{publicId:rosterId,approved:true}));
+});
+
+// Optional private defaults and durable individual school-attribution withdrawals.
+test('administrator may configure an optional school default, never publish it in the public directory',async()=>{
+ await schoolFixture();await assertSucceeds(updateDoc(ref(ADMIN,'schools/school-a'),{autoAttribution:true}));await assertSucceeds(updateDoc(ref(ADMIN,'schools/school-a'),{autoAttribution:false}));await assertFails(updateDoc(ref(ADMIN,'schools/school-a'),{autoAttribution:'true'}));
+ await assertFails(setDoc(ref(ADMIN,'publicSchools/school-a'),{name:'Synthetic School A',countryCode:'TR',autoAttribution:true}));
+});
+for(const uid of [null,'prosecutor','juror','other-teacher'])test((uid||'public')+' cannot change school defaults or individual privacy exceptions',async()=>{
+ await schoolFixture();await assertFails(updateDoc(ref(uid,'schools/school-a'),{autoAttribution:true}));await assertFails(updateDoc(ref(uid,'students/prosecutor'),{publicSchool:true,schoolAttributionBlocked:false}));await assertFails(updateDoc(ref(uid,'students/prosecutor'),{schoolAttributionBlocked:true}));
+});
+test('new public attribution requires an explicitly configured active school default',async()=>{
+ await schoolFixture();const profile={displayName:'Synthetic new alias',accountType:'student',active:true,schoolId:'school-a',publicSchool:true,schoolAttributionBlocked:false};
+ await assertFails(setDoc(ref(ADMIN,'students/new-default'),profile));await assertSucceeds(updateDoc(ref(ADMIN,'schools/school-a'),{autoAttribution:true}));await assertSucceeds(setDoc(ref(ADMIN,'students/new-default'),profile));
+ await assertFails(setDoc(ref(ADMIN,'students/new-blocked'),{...profile,schoolAttributionBlocked:true}));await assertFails(setDoc(ref(ADMIN,'students/new-bad-marker'),{...profile,schoolAttributionBlocked:'false'}));await assertSucceeds(updateDoc(ref(ADMIN,'schools/school-a'),{active:false}));await assertFails(setDoc(ref(ADMIN,'students/new-inactive-school'),profile));
+});
+test('persistent individual withdrawal blocks copy preparation and public reads even under a school default',async()=>{
+ await schoolFixture();await assertSucceeds(updateDoc(ref(ADMIN,'schools/school-a'),{autoAttribution:true}));await assertSucceeds(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));
+ await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{schoolAttributionBlocked:true,publicSchool:false,schoolConsentVersion:'ZYXWVUTSRQPONMLKJIHG'}));await assertFails(getDoc(ref(null,'trials/case-a/attributions/published')));await assertFails(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));await assertFails(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));
+ await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{schoolId:'school-b',schoolConsentVersion:consentToken}));await assertFails(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));
+ // Only the designated administrator can explicitly clear the reviewed private marker.
+ await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{schoolAttributionBlocked:false,schoolConsentVersion:'ZYXWVUTSRQPONMLKJIHG'}));await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));
+});
+test('ambiguous legacy withdrawal stays private until an explicit administrator review marker is recorded',async()=>{
+ await schoolFixture();await seed({'students/prosecutor':{displayName:'Prosecutor',accountType:'student',active:true,schoolId:'school-a',publicSchool:false,schoolConsentVersion:consentToken}});
+ await assertFails(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));await assertFails(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{schoolAttributionBlocked:false,schoolConsentVersion:'ZYXWVUTSRQPONMLKJIHG'}));await assertSucceeds(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));await assertSucceeds(getDoc(ref(null,'trials/case-a/attributions/published')));
 });

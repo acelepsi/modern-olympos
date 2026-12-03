@@ -5,11 +5,16 @@ service cloud.firestore {
   // Never use a student UID. Keep the quotes.
   function admin() { return request.auth != null && request.auth.uid == 'REPLACE_WITH_ADMIN_UID'; }
   function own(uid) { return request.auth != null && request.auth.uid == uid; }
+  function attributionBlocked(data) {
+   return data.get('schoolAttributionBlocked',false) != false ||
+    (!data.keys().hasAny(['schoolAttributionBlocked']) && data.get('publicSchool',false) != true && data.get('schoolConsentVersion','') != '');
+  }
   function validPrivateSchool(allowOld) {
    let id = request.resource.data.get('schoolId','');
    let visible = request.resource.data.get('publicSchool',false);
    let token = request.resource.data.get('schoolConsentVersion','');
-   return id is string && id.size() <= 80 && visible is bool && token is string
+   let blocked = request.resource.data.get('schoolAttributionBlocked',false);
+   return id is string && id.size() <= 80 && visible is bool && token is string && blocked is bool && (!visible || blocked == false)
     && (token == '' || token.matches('^[A-Za-z0-9]{20}$'))
     && (id == '' ? visible == false :
       (id.matches('^[A-Za-z0-9_-]{1,80}$') && exists(/databases/$(database)/documents/schools/$(id)) &&
@@ -40,9 +45,10 @@ service cloud.firestore {
   match /schools/{schoolId} {
    allow read: if admin();
    allow create, update: if admin() && schoolId.matches('^[A-Za-z0-9_-]{1,80}$')
-     && request.resource.data.keys().hasOnly(['name','countryCode','active'])
+     && request.resource.data.keys().hasOnly(['name','countryCode','active','autoAttribution'])
      && request.resource.data.name is string && request.resource.data.name.trim().size() > 0 && request.resource.data.name.size() <= 160
      && request.resource.data.countryCode in ['TR','RO','GR'] && request.resource.data.active is bool
+     && request.resource.data.get('autoAttribution',false) is bool
      && publicSchoolSynced(schoolId);
    allow delete: if false;
   }
@@ -52,15 +58,18 @@ service cloud.firestore {
    // The designated administrator may provision students and pause participation.
    // Existing extra profile fields are preserved; teacher profiles cannot be edited here.
    allow create: if admin() && uid != request.auth.uid
-     && request.resource.data.keys().hasOnly(['displayName','accountType','active','schoolId','publicSchool','schoolConsentVersion'])
-     && validPrivateSchool(false) && request.resource.data.get('publicSchool',false) == false
+     && request.resource.data.keys().hasOnly(['displayName','accountType','active','schoolId','publicSchool','schoolConsentVersion','schoolAttributionBlocked'])
+     && validPrivateSchool(false)
+     && request.resource.data.get('schoolAttributionBlocked',false) == false
+     && (request.resource.data.get('publicSchool',false) == false || get(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.get('autoAttribution',false) == true)
      && request.resource.data.displayName is string && request.resource.data.displayName.trim().size() > 0
      && request.resource.data.displayName.size() <= 100
      && request.resource.data.accountType == 'student' && request.resource.data.active == true;
    allow update: if admin() && uid != request.auth.uid && resource.data.accountType == 'student'
-     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','active','schoolId','publicSchool','schoolConsentVersion'])
-     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['schoolId','publicSchool','schoolConsentVersion']) ||
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','active','schoolId','publicSchool','schoolConsentVersion','schoolAttributionBlocked'])
+     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['schoolId','publicSchool','schoolConsentVersion','schoolAttributionBlocked']) ||
        (validPrivateSchool(true) && request.resource.data.get('schoolConsentVersion','').matches('^[A-Za-z0-9]{20}$')))
+     && (!attributionBlocked(resource.data) || request.resource.data.get('publicSchool',false) == false || request.resource.data.get('schoolAttributionBlocked',true) == false)
      && request.resource.data.displayName is string && request.resource.data.displayName.trim().size() > 0
      && request.resource.data.displayName.size() <= 100 && request.resource.data.active is bool;
    allow delete: if false;
@@ -139,7 +148,7 @@ service cloud.firestore {
      let profile = get(/databases/$(database)/documents/students/$(post.authorUid)).data;
      let school = get(/databases/$(database)/documents/schools/$(profile.schoolId)).data;
      return post.status == 'published' && post.section in ['prosecution','defense'] && profile.accountType == 'student'
-      && (!requirePermission || profile.get('publicSchool',false) == true) && school.active == true
+      && !attributionBlocked(profile) && (!requirePermission || profile.get('publicSchool',false) == true) && school.active == true
       && data.keys().hasOnly(['schoolName','countryCode']) && data.keys().hasAll(['schoolName','countryCode'])
       && data.schoolName is string && data.schoolName.size() <= 160 && data.schoolName == school.name
       && data.countryCode in ['TR','RO','GR'] && data.countryCode == school.countryCode;

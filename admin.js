@@ -1,6 +1,6 @@
 import {planRosterBulk,runRosterBulk,createRosterBulkConfirmation} from './roster-bulk.js';
 import {saveRoleWithRoster,setRosterApproval,revokeStudentRosters,filterRoleStudents} from './roster-data.js';
-import {COUNTRIES} from './school-data.js';
+import {COUNTRIES,newSchoolAttributionSettings} from './school-data.js';
 import {setupStudentBatchAdmin} from './student-batch-admin.js';
 import {setupSchoolAdmin} from './school-admin.js';
 import {setupEncyclopediaAdmin} from './encyclopedia-admin.js';
@@ -332,6 +332,7 @@ function renderAccounts(){
 function provisionStudentAccount(input,current){return provisionStudent(input,{
    current,
    open:()=>initializeFirebaseClient({initializeApp,getAuth,initializeAuth,inMemoryPersistence,connectAuthEmulator,getFirestore,connectFirestoreEmulator},{name:'student-provision-'+(++provisionSequence),isolatedAuth:true}),
+   schoolSettings:async id=>{const school=await getDocFromServer(doc(db,'schools',id));if(!school.exists())throw Error('School unavailable.');return newSchoolAttributionSettings(school.data())},
    create:createUserWithEmailAndPassword,remove:deleteUser,close:session=>deleteApp(session.app),
    save:(id,profile)=>setDoc(doc(db,'students',id),profile),read:id=>getDocFromServer(doc(db,'students',id))
   });}
