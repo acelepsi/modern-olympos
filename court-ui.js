@@ -1,13 +1,11 @@
 // Courtroom presentation only: no Firebase access or authorization decisions.
 export function renderTrialProgress(status) {
-  const phases=['trial','verdict','closed'],current=phases.indexOf(status);
-  for(const [index,phase] of phases.entries()){
-    const step=document.getElementById('phase-'+phase),state=current<0?'upcoming':index<current?'completed':index===current?'active':'upcoming';
-    step.dataset.state=state;
-    step.querySelector('[data-phase-state]').textContent=state==='active'?'Current':state==='completed'?'Completed':'Upcoming';
-    if(state==='active')step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');
-  }
-  document.getElementById('trial-phase-status').textContent=current<0?'Trial phase unavailable.':'Current phase: '+['Arguments','Verdict','Closed'][current]+'.';
+  const trial=typeof status==='string'?{status}:status,known=trial&&['trial','verdict','closed'].includes(trial.status),closed=known&&(trial.status==='closed'||!!trial.verdictSummary);
+  const openArguments=known&&!closed&&(trial.argumentsOpen??trial.status==='trial'),openVoting=known&&!closed&&!trial.votingClosed&&(trial.votingOpen??trial.status==='verdict');
+  const states=known?[openArguments?'active':'completed',openVoting?'active':closed||trial.votingClosed?'completed':'upcoming',closed?'active':'upcoming']:['upcoming','upcoming','upcoming'];
+  ['trial','verdict','closed'].forEach((phase,index)=>{const step=document.getElementById('phase-'+phase),state=states[index];step.dataset.state=state;step.querySelector('[data-phase-state]').textContent=!known?'Unavailable':index===2?(closed?'Completed':'Not completed'):state==='active'?'Open':index===1&&!closed&&!trial.votingClosed?'Not open':'Closed';
+    if(state==='active'&&states.filter(value=>value==='active').length===1)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');});
+  document.getElementById('trial-phase-status').textContent=!known?'Trial phase unavailable.':closed?'Trial permanently closed.':`Arguments: ${openArguments?'open':'closed'}. Jury voting: ${openVoting?'open':'closed'}. These periods are independent.`;
 }
 export function updateCourtCounters(){
   for(const [fieldId,countId,max,min] of [['prosecution-argument','prosecution-count',5000,1],['defense-argument','defense-count',5000,1],['vote-justification','justification-count',2000,15]]){

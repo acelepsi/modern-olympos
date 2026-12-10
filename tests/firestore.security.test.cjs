@@ -208,10 +208,10 @@ for (const uid of [null, 'prosecutor', 'juror', 'other-teacher']) {
     await assertFails(updateDoc(ref(uid, 'trials/case-a/submissions/pending'), { status: 'published', feedback: '' }));
   });
 }
-test('eligible juror can create exactly one own ballot in a voting trial', async () => {
+test('eligible juror may replace the same private ballot while voting remains open', async () => {
   const own = ref('juror', 'trials/case-b/votes/juror');
   await assertSucceeds(setDoc(own, ballot()));
-  await assertFails(setDoc(own, ballot({ choice: 'not-guilty' })));
+  await assertSucceeds(setDoc(own, ballot({ choice: 'not-guilty' })));
   await assertFails(updateDoc(own, { choice: 'not-guilty' }));
   await assertFails(deleteDoc(own));
   await assertSucceeds(getDoc(own));
@@ -219,8 +219,7 @@ test('eligible juror can create exactly one own ballot in a voting trial', async
 test('two simultaneous writes for one UID produce exactly one ballot', async () => {
   const own = ref('juror', 'trials/case-b/votes/juror');
   const attempts = await Promise.allSettled([setDoc(own, ballot()), setDoc(own, ballot({ choice: 'not-guilty' }))]);
-  assert.equal(attempts.filter(x => x.status === 'fulfilled').length, 1);
-  const rejected = attempts.find(x => x.status === 'rejected'); assert.equal(rejected.reason.code, 'permission-denied');
+  assert.equal(attempts.filter(x => x.status === 'fulfilled').length, 2);
   const stored = await assertSucceeds(getDoc(own)); assert.ok(['guilty', 'not-guilty'].includes(stored.data().choice));
 });
 for (const uid of [null, 'prosecutor', 'defender', 'observer', 'unassigned', 'inactive', 'missing-profile', 'other-teacher', ADMIN]) {
@@ -786,3 +785,38 @@ test('ambiguous legacy withdrawal stays private until an explicit administrator 
  await schoolFixture();await seed({'students/prosecutor':{displayName:'Prosecutor',accountType:'student',active:true,schoolId:'school-a',publicSchool:false,schoolConsentVersion:consentToken}});
  await assertFails(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));await assertFails(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{schoolAttributionBlocked:false,schoolConsentVersion:'ZYXWVUTSRQPONMLKJIHG'}));await assertSucceeds(setDoc(ref(ADMIN,'trials/case-a/attributions/published'),{schoolName:'Synthetic School A',countryCode:'TR'}));await assertSucceeds(updateDoc(ref(ADMIN,'students/prosecutor'),{publicSchool:true}));await assertSucceeds(getDoc(ref(null,'trials/case-a/attributions/published')));
 });
+
+// Independent periods: optional flags retain legacy defaults; closure seals jury edits.
+for(const argumentsOpen of [false,true])for(const votingOpen of [false,true])test(`independent periods enforce arguments=${argumentsOpen} voting=${votingOpen}`,async()=>{
+ await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen,votingOpen}));
+ await (argumentsOpen?assertSucceeds:assertFails)(setDoc(ref('prosecutor','trials/case-a/submissions/new-concurrent'),submission()));
+ await (votingOpen?assertSucceeds:assertFails)(setDoc(ref('juror','trials/case-a/votes/juror'),ballot()));
+});
+test('prosecution and defense can submit and revise while jury voting is open',async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true,votingOpen:true});await assertSucceeds(setDoc(ref('prosecutor','trials/case-a/submissions/concurrent'),submission()));await assertSucceeds(setDoc(ref('defender','trials/case-a/submissions/concurrent-defense'),submission({authorUid:'defender',authorName:'Defender',section:'defense',status:'pending'})));await assertSucceeds(updateDoc(ref('prosecutor','trials/case-a/submissions/draft'),{text:'Revised during voting.',status:'pending'}));
+ await assertSucceeds(setDoc(ref('juror','trials/case-a/votes/juror'),ballot()));await assertSucceeds(setDoc(ref('juror','trials/case-a/votes/juror'),ballot({choice:'not-guilty',reason:'The newly published defense changed my reasoning.'})));assert.equal((await getDoc(ref('juror','trials/case-a/votes/juror'))).data().choice,'not-guilty');
+});
+test('closing voting seals ballots and jury assignments, independently of open arguments',async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true,votingOpen:true});await setDoc(ref('juror','trials/case-a/votes/juror'),ballot());await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false,votingClosed:true}));
+ await assertFails(setDoc(ref('juror','trials/case-a/votes/juror'),ballot({choice:'not-guilty'})));await assertFails(setDoc(ref('other-juror','trials/case-a/votes/other-juror'),ballot()));await assertSucceeds(setDoc(ref('prosecutor','trials/case-a/submissions/after-voting'),submission()));
+ await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingClosed:false}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a/assignments/juror'),{role:'unassigned'}));await assertFails(setDoc(ref(ADMIN,'trials/case-a/assignments/observer'),{role:'juror'}));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a/assignments/prosecutor'),{role:'defender'}));
+});
+test('closing arguments does not stop jury voting, and arguments may reopen before trial completion',async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:false,votingOpen:true});await assertFails(setDoc(ref('prosecutor','trials/case-a/submissions/closed-argument'),submission()));await assertSucceeds(setDoc(ref('juror','trials/case-a/votes/juror'),ballot()));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true}));await assertSucceeds(setDoc(ref('prosecutor','trials/case-a/submissions/reopened'),submission()));
+});
+for(const uid of [null,'juror','prosecutor','other-teacher'])test(`${uid||'public'} cannot change period flags or another juror's latest ballot`,async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true,votingOpen:true});await assertFails(updateDoc(ref(uid,'trials/case-a'),{argumentsOpen:false,votingOpen:false,votingClosed:true}));await assertFails(setDoc(ref(uid,'trials/case-a/votes/other-juror'),ballot()));await assertFails(getDocs(collection(db(uid),'trials/case-a/votes')));
+});
+for(const fields of [{argumentsOpen:'yes'},{votingOpen:1},{votingClosed:'false'},{votingOpen:true,votingClosed:true},{status:'closed',argumentsOpen:true},{status:'closed',votingOpen:true}])test('reject incompatible period metadata '+JSON.stringify(fields),async()=>{await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),fields))});
+test('publication requires sealed periods and permanently preserves the final tally',async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true,votingOpen:true});await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{verdictSummary:{guilty:1,notGuilty:0}}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{status:'closed',verdictSummary:{guilty:1,notGuilty:0}}));
+ await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{status:'closed',argumentsOpen:false,votingOpen:false,votingClosed:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{verdictSummary:{guilty:0,notGuilty:0}}));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{verdictSummary:{guilty:1,notGuilty:0}}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{verdictSummary:{guilty:2,notGuilty:0}}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a/submissions/pending'),{status:'published',feedback:''}));
+});
+test('legacy active trial can enable concurrent voting without replacing assignments, submissions or ballots',async()=>{
+ const before=(await getDoc(ref(ADMIN,'trials/case-a/submissions/published'))).data();await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true}));assert.deepEqual((await getDoc(ref(ADMIN,'trials/case-a/submissions/published'))).data(),before);await assertSucceeds(setDoc(ref('prosecutor','trials/case-a/submissions/legacy-concurrent'),submission()));await assertSucceeds(setDoc(ref('juror','trials/case-a/votes/juror'),ballot()));
+});
+test('ballot racing closure either commits before closure or is rejected; no later modification is accepted',async()=>{
+ await updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true});await Promise.allSettled([setDoc(ref('juror','trials/case-a/votes/juror'),ballot()),updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false,votingClosed:true})]);await assertFails(setDoc(ref('juror','trials/case-a/votes/juror'),ballot({choice:'not-guilty'})));await assertFails(deleteDoc(ref('juror','trials/case-a/votes/juror')));
+});
+
+test('closing an open jury period requires its permanent seal even through direct administrator writes',async()=>{await updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true});await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false}));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false,votingClosed:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingClosed:false,votingOpen:true}));});

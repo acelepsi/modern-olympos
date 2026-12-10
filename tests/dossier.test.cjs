@@ -11,10 +11,10 @@ for(const name of ['index.html','court.html','archive.html','who-is-who.html'])t
 });
 test('stepper is part of the dossier and preserves every existing functional hook',()=>{
  const html=read('court.html'),header=html.slice(html.indexOf('<header class="dossier"'),html.indexOf('</header>',html.indexOf('<header class="dossier"')));
- assert.equal((html.match(/class="trial-progress"/g)||[]).length,1);assert.match(header,/class="trial-progress"/);for(const id of ['phase-trial','phase-verdict','phase-closed','trial-phase-status','mugshot','defendant-name','defendant-charge'])assert.ok(header.includes(`id="${id}"`));assert.match(header,/aria-label="Trial progress"/);
+ assert.equal((html.match(/class="trial-progress"/g)||[]).length,1);assert.match(header,/class="trial-progress"/);for(const id of ['phase-trial','phase-verdict','phase-closed','trial-phase-status','mugshot','defendant-name','defendant-charge'])assert.ok(header.includes(`id="${id}"`));assert.match(header,/aria-label="Independent trial periods and completion"/);
 });
 test('architectural artwork is court-only and portraits use a noncropping inset',()=>{
- const css=read('style.css');assert.match(css,/\.dossier::before\{[^}]*linear-gradient[^}]*courtroom-architecture\.svg/);assert.match(css,/\.dossier \.mugshot>img\{[^}]*object-fit:contain/);assert.match(css,/\.dossier \.mugshot::after\{[^}]*pointer-events:none[^}]*portrait-frame\.svg/);assert.match(css,/\.dossier \.trial-progress small\{[^}]*clip:/);assert.match(css,/@media\(max-width:1100px\)/);assert.match(css,/@media\(max-width:600px\)/);
+ const css=read('style.css');assert.match(css,/\.dossier::before\{[^}]*linear-gradient[^}]*courtroom-architecture\.svg/);assert.match(css,/\.dossier \.mugshot>img\{[^}]*object-fit:contain/);assert.match(css,/\.dossier \.mugshot::after\{[^}]*pointer-events:none[^}]*portrait-frame\.svg/);assert.match(css,/\.dossier \.trial-progress small\{[^}]*display:block/);assert.match(css,/@media\(max-width:1100px\)/);assert.match(css,/@media\(max-width:600px\)/);
 });
 
 

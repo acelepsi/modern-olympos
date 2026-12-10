@@ -40,8 +40,8 @@ function harness(file) {
     onSnapshot: (ref, next, error) => { const sub = { ref, next, error }; snapshots.push(sub); return () => { sub.stopped = true; }; },
     doc: (...args) => args.length===1?{id:"ABCDEFGHIJKLMNOPQRST"}:args.slice(1), collection: (...args) => args.slice(1), query: () => ({}), where: () => ({}),
     getDoc: async () => ({ exists: () => false }), getDocs: async () => ({ docs: [] }),
-    getDocFromServer: async (...args) => ({ metadata: { fromCache: false, hasPendingWrites: false }, ...await c.getDoc(...args) }),
-    getDocsFromServer: async (...args) => { const result = await c.getDocs(...args); return { metadata: { fromCache: false, hasPendingWrites: false }, size: result.docs.length, ...result }; },
+    getDocFromServer: async (...args) => c.publicationFixture&&args[0][0]==='students'?{exists:()=>true,data:()=>({active:true,accountType:'student'}),metadata:{fromCache:false,hasPendingWrites:false}}:({ metadata: { fromCache: false, hasPendingWrites: false }, ...await c.getDoc(...args) }),
+    getDocsFromServer: async (...args) => { const ref=args[0];const fixture=c.publicationFixture&&(ref[0]==='students'||ref.at(-1)==='assignments'||ref.at(-1)==='submissions'); const result = fixture?{docs:ref.at(-1)==='submissions'?[]:['synthetic-juror','synthetic-juror-2'].map(id=>({id,data:()=>ref[0]==='students'?{active:true,accountType:'student'}:{role:'juror'}}))}:await c.getDocs(...args); return { metadata: { fromCache: false, hasPendingWrites: false }, size: result.docs.length, ...result }; },
     runTransaction: async (_, callback) => { const writes = []; const result = await callback({ get: (...args) => c.getDocFromServer(...args), update: (...args) => { writes.push(args); } }); for (const args of writes) await c.updateDoc(...args); return result; },
     Timestamp: MockTimestamp,
     setDoc: async () => {}, updateDoc: async () => {}, addDoc: async () => {}, serverTimestamp: () => 'server-time',
@@ -53,7 +53,7 @@ function harness(file) {
     confirm: () => true, alert: message => { throw Error(message); },
     setTimeout() {}, queueMicrotask() {}, console, URL,
   };
-  vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'case-content.js'),'utf8').replace(/^export /gm,''),c);
+  vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'trial-periods.js'),'utf8').replace(/^export /gm,''),c);vm.runInContext(fs.readFileSync(path.join(root,'case-content.js'),'utf8').replace(/^export /gm,''),c);
   vm.runInContext(fs.readFileSync(path.join(root,'jury-reasoning.js'),'utf8').replace(/^export /gm,''),c);
   vm.runInContext(fs.readFileSync(path.join(root,'portraits.js'),'utf8').replace(/^export /gm,''),c);
   const accountModule=fs.readFileSync(path.join(root,'student-accounts.js'),'utf8').replace(/^export /gm,'');
@@ -65,7 +65,7 @@ function harness(file) {
 function jury() {
   const h = harness('app.js');
   h.authCallbacks[0]({ uid: 'juror-1' });
-  h.run("activeTrialId='case-a'; checkingVote=false; currentTrial.status='verdict'; currentProfile={active:true,accountType:'student'}; currentAssignment={role:'juror'}; lastKnownSession={role:'juror'};");
+  h.run("activeTrialId='case-a'; checkingVote=false; currentTrial={status:'verdict'}; currentProfile={active:true,accountType:'student'}; currentAssignment={role:'juror'}; lastKnownSession={role:'juror'};");
   return h;
 }
 const submit = h => h.get('jury-vote-form').handlers.submit({ preventDefault() {} });
@@ -122,12 +122,12 @@ test('failed lookup never confirms a vote; explicit retry recovers', async () =>
   assert.equal(h.get('retry-ballot').hidden, true);
   assert.equal(h.get('jury-vote-status').textContent, '');
 });
-test('existing ballot is confirmed and cannot be submitted again', async () => {
-  const h = jury(); h.c.getDoc = async () => ({ exists: () => true });
+test('existing ballot is restored and may be updated while voting is open', async () => {
+  const h = jury(); h.c.getDoc = async () => ({ exists: () => true,data:()=>voteRecord().data() });
   await h.run('refreshMyVote()');
   assert.match(h.get('jury-vote-status').textContent, /recorded/);
   select(h); let writes = 0; h.c.setDoc = async () => { writes++; };
-  await submit(h); assert.equal(writes, 0);
+  await submit(h); assert.equal(writes, 1);
 });
 test('failed submission retains error and selection; successful retry clears both', async () => {
   const h = jury(); select(h, 1);
@@ -143,8 +143,8 @@ test('failed submission retains error and selection; successful retry clears bot
   assert.equal(written.data.choice, 'not-guilty');
   assert.equal(written.data.castAt, 'server-time');
   assert.match(h.get('jury-vote-status').textContent, /recorded/);
-  assert.equal(h.get('jury-vote-form').hidden, true);
-  for (const b of h.choices) assert.equal(b.attributes['aria-pressed'], 'false');
+  assert.equal(h.get('jury-vote-form').hidden, false);
+  assert.equal(h.choices[1].attributes['aria-pressed'],'true');
 });
 test('pending submission is gated and never shows premature success', async () => {
   const h = jury(); select(h);
@@ -268,7 +268,7 @@ for (const operation of ['read', 'write']) {
         else if (change === 'sign-out') await emitAuth(h, null);
         else { activate(h, 'case-b'); if (change === 'round-trip') activate(h, 'case-a'); }
         if (change === 'trial' || change === 'round-trip') {
-          h.run("currentTrial.status='verdict'; currentAssignment={role:'juror'}; checkingVote=false; applySession({role:'juror'});");
+          h.run("currentTrial={status:'verdict'}; currentAssignment={role:'juror'}; checkingVote=false; applySession({role:'juror'});");
         }
         const before = [h.get('jury-vote-status').textContent, h.get('jury-vote-form').hidden, h.get('retry-ballot').hidden];
         if (ending === 'resolve') wait.resolve(snapshot({ choice: 'guilty' }));
@@ -325,7 +325,7 @@ test('a new trial can vote while a previous trial write finishes', async () => {
   const paths = [];
   h.c.setDoc = (ref) => { paths.push(Array.from(ref)); return wait.promise; };
   const old = submit(h); await new Promise(setImmediate); activate(h, 'case-b');
-  h.run("currentTrial.status='verdict'; currentAssignment={role:'juror'}; checkingVote=false; applySession({role:'juror'});");
+  h.run("currentTrial={status:'verdict'}; currentAssignment={role:'juror'}; checkingVote=false; applySession({role:'juror'});");
   select(h, 1);
   h.c.setDoc = async ref => { paths.push(Array.from(ref)); };
   await submit(h);
@@ -368,7 +368,7 @@ function textTree(node) {
 function panelResult(kind, label) {
   if (kind === 'roles') return { docs: [{ id: 'student', data: () => ({ role: label === 'new' ? 'juror' : 'defender' }) }] };
   if (kind === 'review') return { docs: [{ id: label, data: () => ({ status: 'pending', authorName: label, section: 'prosecution', text: label + ' argument' }) }] };
-  return { size: label === 'new' ? 2 : 9, docs: [] };
+  return { size: label === 'new' ? 2 : 9, docs: Array.from({length:label==='new'?2:9},(_,index)=>({id:'ballot-'+index,data:()=>voteRecord().data()})) };
 }
 const panelFns = { roles: 'renderStudents', review: 'loadReviewQueue', votes: 'refreshVotes' };
 const panelIds = { roles: 'student-rows', review: 'review-list', votes: 'vote-count' };
@@ -434,7 +434,7 @@ for (const existing of [true, false]) {
     await h.get('trial-form').handlers.submit({ preventDefault() {} });
     assert.equal(h.get('trial-select').value, id);
     assert.equal(h.get('trial-title').value, 'Saved title');
-    assert.deepEqual(reads.map(ref => ref.join('/')).sort(), ['schools',...['assignments', 'rosterPermissions', 'submissions', 'votes'].map(c => `trials/${id}/${c}`)].sort());
+    assert.deepEqual(reads.map(ref => ref.join('/')).sort(), ['schools','students',...['assignments', 'assignments','rosterPermissions', 'submissions','submissions', 'votes'].map(c => `trials/${id}/${c}`)].sort());
     assert.deepEqual(writes[0].ref, ['trials', id]);
   });
 }
@@ -552,9 +552,9 @@ test('newly rendered role and review buttons write only to the selected trial', 
   assert.equal(writes[0].data.role, 'prosecutor'); assert.equal(writes[1].data.status, 'published');
 });
 test('verdict publication retains its existing count calculation and refreshes the current panel', async () => {
-  const h = await adminTrials(), writes = [];
+  const h = await adminTrials(), writes = [];h.c.publicationFixture=true;
   h.c.getDoc = async () => snapshot({ status: 'closed' });
-  h.c.getDocs = async () => ({ size: 2, docs: ['guilty', 'not-guilty'].map(choice => ({ data: () => voteRecord(choice).data() })) });
+  h.c.getDocs = async () => ({ size: 2, docs: ['guilty', 'not-guilty'].map((choice,index) => ({ id:index?'synthetic-juror-2':'synthetic-juror',data: () => voteRecord(choice).data() })) });
   h.c.updateDoc = async (ref, data) => { writes.push({ ref: Array.from(ref), data: JSON.parse(JSON.stringify(data)) }); };
   await h.get('publish-verdict').handlers.click();
   assert.deepEqual(writes, [{ ref: ['trials', 'case-a'], data: { verdictSummary: { guilty: 1, notGuilty: 1 } } }]);
@@ -584,7 +584,7 @@ test('initial panels wait for authorization and collection loading, not elapsed 
 });
 
 async function publicationHarness() {
-  const h = await adminTrials();
+  const h = await adminTrials();h.c.publicationFixture=true;
   h.c.getDoc = async () => snapshot({ status: 'closed' });
   h.c.getDocs = async () => ({ size: 1, docs: [voteRecord()] });
   return h;
@@ -677,7 +677,7 @@ test('transaction retries do not repeat the confirmation or change the verified 
   const h = await publicationHarness(); let confirms = 0; const queued = [];
   h.c.confirm = () => { confirms++; return true; };
   h.c.runTransaction = async (_, callback) => {
-    for (let attempt = 0; attempt < 2; attempt++) await callback({ get: async () => snapshot({ status: 'closed' }), update: (_, data) => { queued.push(JSON.stringify(data)); } });
+    for (let attempt = 0; attempt < 2; attempt++) await callback({ get: async ref => snapshot(ref[0]==='students'?{active:true,accountType:'student'}:{status:'closed'}), update: (_, data) => { queued.push(JSON.stringify(data)); } });
   };
   await h.get('publish-verdict').handlers.click();
   assert.equal(confirms, 1); assert.equal(queued.length, 2); assert.equal(queued[0], queued[1]);
@@ -752,7 +752,7 @@ for (const stage of ['read', 'write']) {
     h.c.updateDoc = async () => { writes++; if (stage === 'write') await wait.promise; };
     h.c.confirm = () => { confirms++; return true; }; h.get('trial-status').value = 'closed';
     const submit = () => h.get('trial-form').handlers.submit({ preventDefault() {} });
-    const first = submit(); await tick(); await tick();
+    const first = submit(); await new Promise(setImmediate);
     assert.equal(h.get('trial-form').querySelector('button').disabled, true);
     await submit(); assert.equal(reads, 1);
     if (stage === 'write') {
@@ -851,7 +851,7 @@ test('new trial action clears dependent panels and saves a separate case',async(
  await h.get('trial-form').handlers.submit({preventDefault(){}});assert.equal(writes[0][0][1],'fresh-case');assert.equal(h.get('trial-select').value,'fresh-case');assert.equal(h.get('trial-id').readOnly,true);
 });
 test('active teacher with a legacy juror assignment never sees student voting controls',async()=>{
- const h=harness('app.js');h.run("activeTrialId='case-a';currentTrial.status='verdict';currentProfile={active:true,accountType:'teacher',displayName:'Teacher'};currentAssignment={role:'juror'};checkingVote=false;renderIdentity()");assert.equal(h.get('jury-vote-form').hidden,true);
+ const h=harness('app.js');h.run("activeTrialId='case-a';currentTrial={status:'verdict'};currentProfile={active:true,accountType:'teacher',displayName:'Teacher'};currentAssignment={role:'juror'};checkingVote=false;renderIdentity()");assert.equal(h.get('jury-vote-form').hidden,true);
 });
 
 test('administrator saves an HTTPS portrait and restores it in the editor',async()=>{
@@ -973,9 +973,9 @@ test('ballot review cannot submit until approval, and repeated submit opens only
  const h=jury(),wait=deferred();select(h);let reviews=0,writes=0;h.c.ask=()=>{reviews++;return wait.promise};h.run('voteConfirmation.ask=ask');h.c.setDoc=async()=>{writes++};
  const pending=submit(h);await submit(h);assert.equal(reviews,1);assert.equal(writes,0);assert.equal(h.get('cast-vote').disabled,true);wait.resolve(true);await pending;assert.equal(writes,1);assert.match(h.get('jury-vote-status').textContent,/recorded/);
 });
-for(const change of ['trial','round-trip','sign-out','account','phase','role','paused','already-voted'])test('open ballot review cannot write after '+change,async()=>{
+for(const change of ['trial','round-trip','sign-out','account','phase','role','paused'])test('open ballot review cannot write after '+change,async()=>{
  const h=jury(),wait=deferred();select(h);let writes=0;h.c.ask=()=>wait.promise;h.run('voteConfirmation.ask=ask');h.c.setDoc=async()=>{writes++};const pending=submit(h);
- if(change==='trial'||change==='round-trip'){activate(h,'case-b');if(change==='round-trip')activate(h,'case-a');h.run("currentTrial.status='verdict';currentAssignment={role:'juror'};checkingVote=false");}
+ if(change==='trial'||change==='round-trip'){activate(h,'case-b');if(change==='round-trip')activate(h,'case-a');h.run("currentTrial={status:'verdict'};currentAssignment={role:'juror'};checkingVote=false");}
  else if(change==='sign-out'||change==='account')await emitAuth(h,change==='sign-out'?null:{uid:'other'});
  else if(change==='phase')h.run("setTrialStatus('closed')");
  else if(change==='role')h.run("currentAssignment={role:'defender'};renderIdentity()");
@@ -1000,5 +1000,27 @@ test('student context reset clears returned attention count and refreshes charac
  const h=jury();let updates=0;h.c.updateCourtCounters=()=>{updates++};h.get('returned-count').hidden=false;h.get('returned-count').textContent='2 returned for revision';h.run('clearPrivateContext()');assert.equal(updates,1);assert.equal(h.get('returned-count').hidden,true);assert.equal(h.get('returned-count').textContent,'');
 });
 test('phase renderer consumes cached status without requesting additional Firestore documents',()=>{
- const h=jury(),states=[];h.c.renderTrialProgress=value=>states.push(value);const reads=h.snapshots.length;h.run("setTrialStatus('trial');setTrialStatus('verdict');setTrialStatus('closed');setTrialStatus('closed',false)");assert.deepEqual(states,['trial','verdict','closed',null]);assert.equal(h.snapshots.length,reads);
+ const h=jury(),states=[];h.c.renderTrialProgress=value=>states.push(value);const reads=h.snapshots.length;h.run("setTrialStatus('trial');setTrialStatus('verdict');setTrialStatus('closed');setTrialStatus('closed',false)");assert.deepEqual(states.map(value=>value?.status||value),['trial','verdict','closed',null]);assert.equal(h.snapshots.length,reads);
+});
+
+test('jurors can save and update the same own ballot while argument submissions remain open',async()=>{
+ const h=jury();h.run("currentTrial={status:'trial',argumentsOpen:true,votingOpen:true};applyJuryVisibility(lastKnownSession)");assert.equal(h.get('jury-vote-form').hidden,false);const records=new Map();h.c.setDoc=async(ref,data)=>records.set(Array.from(ref).join('/'),data);select(h);await submit(h);select(h,1);await submit(h);assert.equal(records.size,1);assert.equal([...records.values()][0].choice,'not-guilty');assert.match(h.get('my-ballot').textContent,/Not Guilty/);assert.equal(h.get('jury-vote-form').hidden,false);
+});
+test('saved ballot loads its full reasoning and accessible choice without exposing another ballot',async()=>{
+ const h=jury();h.c.getDoc=async ref=>{assert.equal(ref.at(-1),'juror-1');return snapshot(voteRecord('not-guilty').data())};await h.run('refreshMyVote()');assert.equal(h.get('vote-justification').value,'A sufficiently detailed reason.');assert.equal(h.choices[1].attributes['aria-pressed'],'true');assert.match(h.get('my-ballot').textContent,/Not Guilty/);
+ h.get('vote-justification').value='My unfinished revision must survive metadata refresh';h.get('vote-justification').handlers.input();await h.run('refreshMyVote()');assert.match(h.get('vote-justification').value,/unfinished/);await emitAuth(h,null);assert.equal(h.get('my-ballot').textContent,'');
+});
+test('permanent voting closure cancels an open ballot review without closing argument submissions',async()=>{
+ const h=jury(),wait=deferred();h.run("currentTrial={status:'trial',argumentsOpen:true,votingOpen:true}");select(h);h.c.ask=()=>wait.promise;h.run('voteConfirmation.ask=ask');let writes=0;h.c.setDoc=async()=>writes++;const pending=submit(h);h.run("currentTrial.votingClosed=true;currentTrial.votingOpen=false;setTrialStatus('trial')");wait.resolve(true);await pending;assert.equal(writes,0);assert.match(h.get('jury-vote-status').textContent,/permanently closed/);assert.equal(h.run('trialPeriods(currentTrial).argumentsOpen'),true);
+});
+function periodSources(h){h.c.getDocs=async ref=>({docs:ref.at(-1)==='assignments'?[{id:'synthetic-juror',data:()=>({role:'juror'})},{id:'missing-juror',data:()=>({role:'juror'})}]:ref[0]==='students'?['synthetic-juror','missing-juror'].map(id=>({id,data:()=>({active:true,accountType:'student'})})):ref.at(-1)==='votes'?[voteRecord()]:ref.at(-1)==='submissions'?[{id:'pending',data:()=>({status:'pending'})}]:[],size:ref.at(-1)==='votes'?1:undefined});}
+test('independent administrator controls preserve the other process and warn before closing an incomplete jury',async()=>{
+ const h=await adminTrials();let trial={title:'Case A',status:'trial',argumentsOpen:true,votingOpen:true};h.run("trials[0]={...trials[0],argumentsOpen:true,votingOpen:true};syncTrialEditor()");h.c.getDoc=async()=>snapshot(trial);periodSources(h);let writes=0,confirmation='';h.c.updateDoc=async(ref,data)=>{writes++;trial={...trial,...data}};h.c.confirm=message=>{confirmation=message;return false};await h.get('close-voting').handlers.click();assert.equal(writes,0);assert.match(confirmation,/1 of 2 eligible jurors/);assert.match(confirmation,/1 argument/);h.c.confirm=()=>true;await h.get('close-voting').handlers.click();assert.equal(trial.votingOpen,false);assert.equal(trial.votingClosed,true);assert.equal(trial.argumentsOpen,true);assert.equal(trial.status,'trial');assert.equal(h.get('open-voting').disabled,true);
+});
+test('pending period operations reject duplicate actions and stale selection responses',async()=>{
+ const h=await adminTrials(),wait=deferred();h.run("trials[0].votingOpen=true;syncTrialEditor()");h.c.getDoc=()=>wait.promise;let writes=0;h.c.updateDoc=async()=>writes++;const pending=h.get('close-voting').handlers.click();await tick();assert.equal(h.get('close-voting').disabled,true);await h.get('close-voting').handlers.click();h.get('trial-select').value='case-b';await h.get('trial-select').handlers.change();const feedback=h.get('status').textContent;wait.resolve(snapshot({status:'trial',votingOpen:true}));await pending;assert.equal(writes,0);assert.equal(h.get('status').textContent,feedback);
+});
+test('publication excludes ineligible ballots and rechecks active assigned jurors in its transaction',async()=>{
+ const h=await publicationHarness();h.c.publicationFixture=false;periodSources(h);h.c.getDoc=async ref=>snapshot(ref[0]==='students'?{accountType:'student',active:true}:{status:'closed'});let summary;h.c.updateDoc=async(ref,data)=>summary=data.verdictSummary;await h.get('publish-verdict').handlers.click();assert.equal(summary.guilty,1);assert.equal(summary.notGuilty,0);
+ const other=await publicationHarness();other.c.runTransaction=async(_,callback)=>callback({get:async ref=>snapshot(ref[0]==='students'?{accountType:'student',active:false}:{status:'closed'}),update:()=>assert.fail('changed eligibility must reject publication')});await other.get('publish-verdict').handlers.click();assert.match(other.get('status').textContent,/eligibility changed/);
 });

@@ -1,3 +1,4 @@
+import {trialPeriods,juryParticipation} from './trial-periods.js';
 import {planRosterBulk,runRosterBulk,createRosterBulkConfirmation} from './roster-bulk.js';
 import {saveRoleWithRoster,setRosterApproval,revokeStudentRosters,filterRoleStudents} from './roster-data.js';
 import {COUNTRIES,newSchoolAttributionSettings} from './school-data.js';
@@ -17,7 +18,7 @@ const $=id=>document.getElementById(id),status=(s)=>{$('status').textContent=s};
 const roles=['unassigned','prosecutor','defender','juror'];
 let students=[],trials=[],activeTrialId=null;
 let authRevision=0, selectionRevision=0, selectedTrialId=null, adminAuthorized=false;
-let savingTrial=false;
+let savingTrial=false;let periodBusy=false;
 let roleRows=[],roleSchools=[];let rosterBulkActive=false,roleFilterRevision=0;
 function rosterApi(current){return {current,ref:(...parts)=>doc(db,...parts),newId:()=>doc(collection(db,'trials')).id,run:callback=>runTransaction(db,callback),trials:async()=>{const result=await getDocsFromServer(collection(db,'trials'));return result.docs.map(item=>({id:item.id}))}}}
 function revokeRosters(uid){const r=authRevision,user=auth.currentUser?.uid;return revokeStudentRosters(uid,rosterApi(()=>adminAuthorized&&currentAdmin(r,user)))}
@@ -85,9 +86,14 @@ function renderTrialOptions(preferred){
  select.value=trials.some(t=>t.id===preferred)?preferred:(trials[0]?.id||'');
 }
 function renderTrials(preferred=selectedTrialId){renderTrialOptions(preferred);return selectTrial($('trial-select').value)}
+function syncPeriodControls(){
+ const trial=trials.find(t=>t.id===selectedTrialId),period=trialPeriods(trial),disabled=!adminAuthorized||!trial||periodBusy||savingTrial||period.completed;
+ $('period-status').textContent=trial?`Arguments: ${period.argumentsOpen?'Open':'Closed'} · Jury voting: ${period.votingOpen?'Open':period.votingClosed?'Permanently closed':'Not open'}`:'Select a trial.';
+ $('open-arguments').disabled=disabled||period.argumentsOpen;$('close-arguments').disabled=disabled||!period.argumentsOpen;$('open-voting').disabled=disabled||period.votingOpen||period.votingClosed;$('close-voting').disabled=disabled||!period.votingOpen;
+}
 function syncTrialEditor(){
  const trial=trials.find(t=>t.id===selectedTrialId);
- $('trial-id').readOnly=!!trial;$('trial-id').value=trial?.id||'';$('trial-title').value=trial?.title||'';$('trial-status').value=trial?.status||'trial';$('trial-portrait-url').value=trial?.portraitUrl||'';$('trial-charge').value=typeof trial?.charge==='string'?trial.charge:'';
+ syncPeriodControls();$('trial-id').readOnly=!!trial;$('trial-id').value=trial?.id||'';$('trial-title').value=trial?.title||'';$('trial-status').value=trial?.status||'trial';$('trial-portrait-url').value=trial?.portraitUrl||'';$('trial-charge').value=typeof trial?.charge==='string'?trial.charge:'';
 }
 // All selection changes, including successful saves, refresh the same dependent panels.
 async function selectTrial(id){
@@ -126,7 +132,7 @@ onAuthStateChanged(auth,async user=>{
  for(const id of ['trial-id','trial-title','trial-portrait-url','trial-charge','password'])$(id).value='';
  for(const id of ['activate-trial','refresh-roles','refresh-submissions','refresh-votes','publish-verdict'])$(id).disabled=true;
  $('trial-form').querySelector('button').disabled=false;
- status('');$('dashboard').hidden=true;$('login-panel').hidden=!!user;$('switch-account').hidden=!user;
+ syncPeriodControls();status('');$('dashboard').hidden=true;$('login-panel').hidden=!!user;$('switch-account').hidden=!user;
  if(!user)return;
  try{
   const profile=await getDoc(doc(db,'students',user.uid));if(!currentAdmin(revision,uid))return;
@@ -141,24 +147,27 @@ onAuthStateChanged(auth,async user=>{
  }catch(err){if(currentAdmin(revision,uid))status('Access denied or data could not be loaded: '+err.code)}
 });
 $('trial-form').addEventListener('submit',async e=>{
- e.preventDefault();const context=selectionContext();if(!sameSelection(context)||savingTrial)return;
+ e.preventDefault();const context=selectionContext();if(!sameSelection(context)||savingTrial||periodBusy)return;
  const id=$('trial-id').value.trim(),title=$('trial-title').value.trim(),statusValue=$('trial-status').value;
  if(!/^[a-z0-9-]{1,80}$/.test(id)||!title)return status('Invalid trial ID or title');
  let portrait,charge;try{portrait=portraitUrl($('trial-portrait-url').value);charge=caseCharge($('trial-charge').value)}catch(error){return status(error.message)}
  if(pendingTrialSaves.has(id))return;
- const btn=$('trial-form').querySelector('button');pendingTrialSaves.add(id);savingTrial=true;btn.disabled=true;
+ const btn=$('trial-form').querySelector('button');pendingTrialSaves.add(id);savingTrial=true;syncPeriodControls();btn.disabled=true;
  try{
   const ref=doc(db,'trials',id),existing=await getDocFromServer(ref);if(!sameSelection(context))return;
   requireServerSnapshot(existing);
   if(existing.exists()){
    const phase=existing.data().status;
    if(phase==='closed'&&statusValue!=='closed')throw Error('Closed trials cannot be reopened. Create a new trial for another voting round.');
-   if(phase==='verdict'&&statusValue==='trial')throw Error('Voting has opened; the argument phase cannot be reopened.');
+   if(phase==='verdict'&&statusValue==='trial')throw Error('The legacy Status cannot move backward. Use Open Arguments to control submissions independently.');
    if(!sameSelection(context))return;
   }
-  if(statusValue==='closed'&&(!existing.exists()||existing.data().status!=='closed')&&!confirm(`Permanently close trial ${id}? This action is irreversible: the trial cannot be reopened. No further jury votes will be accepted after closure. Unsent ballots will not count. Check turnout and finish submission review first. Select OK to permanently close the trial, or Cancel to leave it unchanged.`)){if(sameSelection(context))status('Closure cancelled. Trial was not changed.');return}
+  let closureWarning='';if(statusValue==='closed'&&existing.exists()&&existing.data().status!=='closed'){const participation=await loadParticipation(id);if(!sameSelection(context))return;closureWarning=participationWarning(participation);}
+  if(statusValue==='closed'&&(!existing.exists()||existing.data().status!=='closed')&&!confirm(`Permanently close trial ${id}? This action is irreversible: the trial cannot be reopened. No further jury votes will be accepted after closure. Unsent ballots will not count. ${closureWarning} Select OK to permanently close the trial, or Cancel to leave it unchanged.`)){if(sameSelection(context))status('Closure cancelled. Trial was not changed.');return}
   if(!sameSelection(context))return;
   const changes={title,status:statusValue};
+  if(statusValue==='closed'&&(!existing.exists()||existing.data().status!=='closed'))Object.assign(changes,{argumentsOpen:false,votingOpen:false,votingClosed:true});
+  else if(statusValue==='verdict'&&(!existing.exists()||existing.data().status!=='verdict')){if(trialPeriods(existing.exists()?existing.data():null).votingClosed)throw Error('Jury voting is permanently closed.');Object.assign(changes,{argumentsOpen:false,votingOpen:true})}
   if(charge||(existing.exists()&&'charge' in existing.data()))changes.charge=charge;
   if(portrait||(existing.exists()&&'portraitUrl' in existing.data()))changes.portraitUrl=portrait;
   if(existing.exists())await updateDoc(ref,changes);else await setDoc(ref,changes);
@@ -170,7 +179,7 @@ $('trial-form').addEventListener('submit',async e=>{
   const results=await pending;
   if(sameSelection(savedContext))status(results.every(Boolean)?'Trial saved. All trial panels refreshed.':'Trial saved. Some panels could not be loaded; retry the affected panel.');
  }catch(err){if(sameSelection(context))status('Unable to save trial: '+(err.code||err.message))}
- finally{pendingTrialSaves.delete(id);if(sameSelection(context))savingTrial=false;if(adminAuthorized&&!savingTrial)btn.disabled=pendingTrialSaves.has(selectedTrialId)}
+ finally{pendingTrialSaves.delete(id);if(sameSelection(context))savingTrial=false;if(adminAuthorized&&!savingTrial)btn.disabled=pendingTrialSaves.has(selectedTrialId);syncPeriodControls()}
 });
 async function renderStudents(){
  const {context,request,valid}=startPanel('roles');if(!valid)return false;
@@ -240,13 +249,34 @@ async function loadReviewQueue(){
  }catch(err){if(currentPanel(context,'review',request)){panelNode('review').textContent=`Cannot load submissions for ${context.trialId}: ${err.code||err.message}`;finishPanel('review',context,request,false)}return false}
 }
 $('refresh-submissions').addEventListener('click',loadReviewQueue);
+async function loadParticipation(id,votesSnapshot=null){
+ const [votes,assignments,profiles,submissions]=await Promise.all([votesSnapshot||getDocsFromServer(collection(db,'trials',id,'votes')),getDocsFromServer(collection(db,'trials',id,'assignments')),getDocsFromServer(collection(db,'students')),getDocsFromServer(collection(db,'trials',id,'submissions'))]);
+ for(const snapshot of [votes,assignments,profiles,submissions])requireServerSnapshot(snapshot);
+ if(!Array.isArray(votes.docs)||votes.size!==votes.docs.length||new Set(votes.docs.map(item=>item.id)).size!==votes.docs.length)throw Error('The ballot collection is inconsistent. No totals were submitted.');
+ const assignmentRows=assignments.docs.map(doc=>({...doc.data(),id:doc.id})),profileMap=new Map(profiles.docs.map(doc=>[doc.id,doc.data()])),ballots=votes.docs.map(doc=>({id:doc.id,ballot:doc.data()}));
+ return {...juryParticipation(assignmentRows,profileMap,ballots),votes,assignments:assignmentRows,profiles:profileMap,pending:submissions.docs.filter(doc=>doc.data().status==='pending'||doc.data().status==='returned').length};
+}
+function participationWarning(p){return `${p.valid.length} of ${p.eligible.length} eligible jurors have valid ballots; ${p.missing} have not voted validly. ${p.pending} argument(s) still pending review or returned for revision. ${p.invalid.length} malformed eligible ballot(s); ${p.excluded.length} ineligible ballot(s) excluded. Review incomplete participation and unresolved moderation before proceeding.`}
+for(const [id,field,open] of [['open-arguments','argumentsOpen',true],['close-arguments','argumentsOpen',false],['open-voting','votingOpen',true],['close-voting','votingOpen',false]])$(id).addEventListener('click',async()=>{
+ const context=selectionContext();if(!sameSelection(context)||!context.trialId||periodBusy||savingTrial||$(id).disabled)return;periodBusy=true;syncPeriodControls();
+ const current=()=>sameSelection(context);
+ try{
+  const ref=doc(db,'trials',context.trialId),snapshot=await getDocFromServer(ref);if(!current())return;requireServerSnapshot(snapshot);if(!snapshot.exists()||trialPeriods(snapshot.data()).completed)throw Error('Completed trials cannot be reopened.');
+  if(field==='votingOpen'&&trialPeriods(snapshot.data()).votingClosed)throw Error('Jury voting is permanently closed.');
+  if(field==='votingOpen'&&!open){const p=await loadParticipation(context.trialId);if(!current())return;if(!confirm(`Permanently close jury voting for ${context.trialId}? No further ballots or updates will be accepted; jury assignments will also be locked. Argument submissions are unchanged. ${participationWarning(p)} Select OK to proceed or Cancel to leave voting open.`)){status('Voting closure cancelled. Trial unchanged.');return}}
+  if(!current())return;
+  await runTransaction(db,async tx=>{if(!current())throw Error('Trial selection changed.');const latest=await tx.get(ref);requireServerSnapshot(latest);if(!current()||!latest.exists()||trialPeriods(latest.data()).completed||field==='votingOpen'&&trialPeriods(latest.data()).votingClosed)throw Error('Trial context or voting closure changed.');tx.update(ref,{[field]:open,...field==='votingOpen'&&!open?{votingClosed:true}:{}})});
+  if(!current())return;await reloadSelectedTrial(context);if(current())status(`${field==='argumentsOpen'?'Argument submissions':'Jury voting'} ${open?'opened':'closed'} for ${context.trialId}. The other period was preserved.`);
+ }catch(error){if(current())status('Period change not confirmed: '+(error.code||error.message)+'. Refresh to verify.')}finally{periodBusy=false;syncPeriodControls()}
+});
+async function reloadSelectedTrial(context){const snapshot=await getDocFromServer(doc(db,'trials',context.trialId));if(!sameSelection(context))return;requireServerSnapshot(snapshot);if(snapshot.exists()){trials=trials.map(row=>row.id===context.trialId?{id:row.id,...snapshot.data()}:row);syncTrialEditor();await Promise.all([loadReviewQueue(),refreshVotes()])}}
 async function refreshVotes(){
  const {context,request,valid}=startPanel('votes');if(!valid)return false;
  try{
-  const votes=await getDocsFromServer(collection(db,'trials',context.trialId,'votes'));
+  const participation=await loadParticipation(context.trialId),votes=participation.votes;
   if(!currentPanel(context,'votes',request))return false;
   requireServerSnapshot(votes);
-  $('vote-count').textContent=`${votes.size} ballot(s) recorded for ${context.trialId}. Individual reasons are private to the administrator.`;
+  $('vote-count').textContent=`${votes.size} ballot(s) recorded for ${context.trialId}. Eligible jurors: ${participation.eligible.length}; valid ballots: ${participation.valid.length}; participation: ${participation.eligible.length?Math.round(participation.valid.length/participation.eligible.length*100):0}%. Individual reasons are private to the administrator.`;
   finishPanel('votes',context,request,true);return true;
  }catch(err){if(currentPanel(context,'votes',request)){panelNode('votes').textContent=`Cannot read votes for ${context.trialId}: ${err.code||err.message}`;finishPanel('votes',context,request,false)}return false}
 }
@@ -257,7 +287,7 @@ function requireServerSnapshot(snapshot){
 }
 function requireClosedUnpublished(trial){
  requireServerSnapshot(trial);
- if(!trial.exists()||trial.data().status!=='closed')throw Error('First close and save the trial. Publication requires permanent closure.');
+ if(!trial.exists()||trial.data().status!=='closed'||trialPeriods(trial.data()).argumentsOpen||trialPeriods(trial.data()).votingOpen)throw Error('First close and save the trial. Publication requires permanent closure.');
  if('verdictSummary' in trial.data()){
   const summary=trial.data().verdictSummary;
   if(!summary||!Number.isSafeInteger(summary.guilty)||!Number.isSafeInteger(summary.notGuilty)||summary.guilty<0||summary.notGuilty<0)throw Error('A malformed legacy summary field exists. Request an owner review; it cannot be replaced here.');
@@ -288,8 +318,11 @@ $('publish-verdict').addEventListener('click',async()=>{
   const ref=doc(db,'trials',context.trialId),trial=await getDocFromServer(ref);if(!current())return;
   requireClosedUnpublished(trial);
   const ballots=await getDocsFromServer(collection(db,'trials',context.trialId,'votes'));if(!current())return;
-  const summary=ballotSummary(ballots);
-  if(!confirm(`Publish final counts for ${context.trialId}? Guilty: ${summary.guilty}, Not Guilty: ${summary.notGuilty}. Recorded ballots: ${ballots.size}. Not all assigned jurors may have voted; no quorum or deadline policy is enforced. Counts cannot be changed.`)){if(current())status('Publication cancelled. No totals were submitted.');return}
+  const participation=await loadParticipation(context.trialId,ballots);if(!current())return;
+  if(participation.invalid.length)throw Error('Malformed eligible ballots require review before publication.');
+  const eligibleIds=new Set(participation.eligible),eligibleBallots=ballots.docs.filter(item=>eligibleIds.has(item.id));
+  const summary=ballotSummary({...ballots,docs:eligibleBallots,size:eligibleBallots.length});
+  if(!confirm(`Publish final counts for ${context.trialId}? Guilty: ${summary.guilty}, Not Guilty: ${summary.notGuilty}. Recorded ballots: ${ballots.size}. ${participationWarning(participation)} Counts cannot be changed. Only latest valid ballots from currently active assigned jurors count; no minimum quorum is imposed.`)){if(current())status('Publication cancelled. No totals were submitted.');return}
   if(!current())return;
   // Rules make closed trials terminal and ballots immutable. The collection stays
   // stable while this transaction checks for another administrator's publication.
@@ -299,10 +332,12 @@ $('publish-verdict').addEventListener('click',async()=>{
    const latest=await transaction.get(ref);
    if(!current())throw Error('Trial selection changed; publication cancelled.');
    requireClosedUnpublished(latest);
+   for(const row of participation.assignments.filter(row=>row.role==='juror')){const profile=await transaction.get(doc(db,'students',row.id));const before=participation.profiles.get(row.id),after=profile.exists()?profile.data():null;if((before?.active===true&&before?.accountType==='student')!==(after?.active===true&&after?.accountType==='student'))throw Error('Jury eligibility changed; recalculate before publishing.');}
+   if(!current())throw Error('Trial selection changed.');
    transaction.update(ref,{verdictSummary:summary});
   });
   if(!current())return;
-  status(`Final tally published for ${context.trialId}. Guilty: ${summary.guilty}, Not Guilty: ${summary.notGuilty}. No quorum check was performed.`);
+  status(`Final tally published for ${context.trialId}. Guilty: ${summary.guilty}, Not Guilty: ${summary.notGuilty}. Only latest valid eligible ballots were counted; no minimum quorum was imposed.`);
   const refreshed=await refreshVotes();
   if(sameSelection(context)&&!refreshed)status(`Final tally published for ${context.trialId}; ballot count refresh failed. The totals were saved.`);
  }catch(err){if(current())status(err.code==='already-published'?`Previously published totals for ${context.trialId}: ${err.message}`:`Publication not confirmed for ${context.trialId}: ${err.code||err.message}. Reconnect and retry this check to verify saved results.`)}
