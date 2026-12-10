@@ -74,7 +74,8 @@ export function setupCourtReading({tabs,renderSchool}={}){
  $('record-view').addEventListener('change',()=>{tabs?.setMode?.($('record-view').value);refresh()});
  for(const [id,expanded]of [['record-expand',true],['record-collapse',false]])$(id).addEventListener('click',()=>{allExpanded=expanded;for(const record of records.values())record.disclosure.setExpanded(expanded);schedule()});
  $('record-clear').addEventListener('click',()=>{$('record-search').value='';$('record-school').value='';$('record-sort').value='oldest';$('record-view').value='both';tabs?.setMode?.('both');refresh();$('record-search').focus({preventScroll:true})});
- tabs?.subscribe?.(state=>{if(wasMobile!==state.mobile){$('record-options').open=!state.mobile;wasMobile=state.mobile}view=state;$('record-view').value=view.mode;document.querySelector('.trial-floor').dataset.view=view.mode;refresh()});
+ const syncAdvanced=()=>{$('record-bulk-actions').hidden=view.mobile&&!$('record-options').open};$('record-options').addEventListener('toggle',syncAdvanced);
+ tabs?.subscribe?.(state=>{if(wasMobile!==state.mobile){$('record-options').open=!state.mobile;wasMobile=state.mobile}view=state;syncAdvanced();$('record-view').value=view.mode;document.querySelector('.trial-floor').dataset.view=view.mode;refresh()});
  if(typeof ResizeObserver==='function'){const widths=new WeakMap(),observer=new ResizeObserver(entries=>{let changed=false;for(const entry of entries)if(widths.get(entry.target)!==entry.contentRect.width){widths.set(entry.target,entry.contentRect.width);changed=true}if(changed)schedule()});for(const node of [...Object.values(feeds),$('case-brief')])observer.observe(node)}
  document.fonts?.ready.then(()=>schedule(true));
  reset(null);return {reset,update,fail(){update([]);ready=false;error=true;refresh()},brief(text){$('case-brief').hidden=!text;brief.setText(text);schedule()}};

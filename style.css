@@ -419,13 +419,13 @@ a { color: inherit; }
 .court-reading-page .evidence-chip{display:table;max-width:100%;margin-top:18px;padding:.4rem .7rem;border:1px solid #8f7951;border-radius:4px;background:#171b22;color:#f0d299;text-decoration:underline;text-underline-offset:3px;font-size:.95rem;overflow-wrap:anywhere}
 .court-reading-page .court-record-toolbar{width:100%;max-width:1460px;margin:22px auto 0;padding:20px 24px;background:#1b2024;border-block:1px solid #6d5d40}
 .court-reading-page .court-record-toolbar h2{margin:0 0 14px;color:#f0d299;font-size:1.55rem}
-.court-reading-page .record-controls{display:grid;grid-template-columns:minmax(200px,2fr) minmax(0,4.5fr);gap:14px;align-items:end}
+.court-reading-page .record-controls{display:grid;grid-template-columns:minmax(200px,2fr) minmax(0,4.5fr);gap:14px;align-items:start}
 .court-reading-page .record-options{min-width:0}
 .court-reading-page .record-options summary{display:none;min-height:44px;padding:.65rem 0;color:#f0d299;cursor:pointer}
 .court-reading-page .record-options-grid{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:14px}
 .court-reading-page .record-controls label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.95rem;color:#ece4d5}
 .court-reading-page .record-controls input,.court-reading-page .record-controls select{min-width:0;width:100%;min-height:44px;padding:.6rem .7rem;border:1px solid #817256;border-radius:4px;background:#131a20;color:#f3ede0;font:inherit}
-.court-reading-page .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px}
+.court-reading-page .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:0}
 .court-reading-page .record-summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px}
 .court-reading-page .record-summary p{flex:1 1 280px;margin:0;font-size:.95rem;color:#d4c9b8}
 .court-reading-page button:disabled{opacity:.6;cursor:default}
