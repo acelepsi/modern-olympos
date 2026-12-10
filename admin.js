@@ -253,7 +253,7 @@ async function loadParticipation(id,votesSnapshot=null){
  const [votes,assignments,profiles,submissions]=await Promise.all([votesSnapshot||getDocsFromServer(collection(db,'trials',id,'votes')),getDocsFromServer(collection(db,'trials',id,'assignments')),getDocsFromServer(collection(db,'students')),getDocsFromServer(collection(db,'trials',id,'submissions'))]);
  for(const snapshot of [votes,assignments,profiles,submissions])requireServerSnapshot(snapshot);
  if(!Array.isArray(votes.docs)||votes.size!==votes.docs.length||new Set(votes.docs.map(item=>item.id)).size!==votes.docs.length)throw Error('The ballot collection is inconsistent. No totals were submitted.');
- const assignmentRows=assignments.docs.map(doc=>({id:doc.id,...doc.data()})),profileMap=new Map(profiles.docs.map(doc=>[doc.id,doc.data()])),ballots=votes.docs.map(doc=>({id:doc.id,...doc.data()}));
+ const assignmentRows=assignments.docs.map(doc=>({...doc.data(),id:doc.id})),profileMap=new Map(profiles.docs.map(doc=>[doc.id,doc.data()])),ballots=votes.docs.map(doc=>({id:doc.id,ballot:doc.data()}));
  return {...juryParticipation(assignmentRows,profileMap,ballots),votes,assignments:assignmentRows,profiles:profileMap,pending:submissions.docs.filter(doc=>doc.data().status==='pending'||doc.data().status==='returned').length};
 }
 function participationWarning(p){return `${p.valid.length} of ${p.eligible.length} eligible jurors have valid ballots; ${p.missing} have not voted validly. ${p.pending} argument(s) still pending review or returned for revision. ${p.invalid.length} malformed eligible ballot(s); ${p.excluded.length} ineligible ballot(s) excluded. Review incomplete participation and unresolved moderation before proceeding.`}

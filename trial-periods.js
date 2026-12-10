@@ -6,6 +6,6 @@ export function trialPeriods(trial){
 export function validBallot(data){return !!data&&Object.keys(data).length===3&&['guilty','not-guilty'].includes(data.choice)&&typeof data.reason==='string'&&data.reason.trim().length>=15&&data.reason.length<=2000&&typeof data.castAt?.toMillis==='function'&&Number.isFinite(data.castAt.toMillis())}
 export function juryParticipation(assignments,profiles,ballots){
  const eligible=assignments.filter(row=>row.role==='juror'&&profiles.get(row.id)?.accountType==='student'&&profiles.get(row.id)?.active===true).map(row=>row.id),ids=new Set(eligible),valid=[],invalid=[],excluded=[];
- for(const row of ballots){if(!ids.has(row.id)){excluded.push(row.id);continue}const {id,...data}=row;if(validBallot(data))valid.push(row);else invalid.push(row.id)}
- return {eligible,valid,invalid,excluded,missing:eligible.length-valid.length,guilty:valid.filter(row=>row.choice==='guilty').length,notGuilty:valid.filter(row=>row.choice==='not-guilty').length};
+ const seen=new Set();for(const row of ballots){if(seen.has(row.id))throw Error('Duplicate ballot document.');seen.add(row.id);if(!ids.has(row.id)){excluded.push(row.id);continue}if(validBallot(row.ballot))valid.push(row);else invalid.push(row.id)}
+ return {eligible,valid,invalid,excluded,missing:eligible.length-valid.length,guilty:valid.filter(row=>row.ballot.choice==='guilty').length,notGuilty:valid.filter(row=>row.ballot.choice==='not-guilty').length};
 }
