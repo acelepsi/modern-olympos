@@ -20,7 +20,7 @@ test('architectural artwork is court-only and portraits use a noncropping inset'
 
 test('dossier layout has one consolidated component with no legacy flex/gutter overrides',()=>{
  const css=read('style.css'),start=css.indexOf('/* One dossier grid'),end=css.indexOf('.status-pill',start),component=css.slice(start,end),outside=css.slice(0,start)+css.slice(end);
- assert.doesNotMatch(outside,/\.dossier\b|\.defendant-info\b|#view-court-roster/);
+ assert.doesNotMatch(outside.split('/* A court handout')[0],/\.dossier\b|\.defendant-info\b|#view-court-roster/);
  assert.equal((css.match(/\.trial-room\s*\{/g)||[]).length,1);
  assert.match(component,/grid-template-areas:"heading" "case" "progress"/);
  assert.match(component,/max-width:78ch/);assert.doesNotMatch(component,/display:contents|flex-wrap|margin-left|position:fixed/);

@@ -65,3 +65,5 @@
 #roster-bulk-dialog{max-width:min(620px,calc(100vw - 32px));max-height:85dvh;overflow:auto;background:#202830;color:#eee5d6;border:1px solid #b39a64;border-radius:5px;padding:24px}#roster-bulk-dialog::backdrop{background:#080b10bb}#roster-bulk-dialog h2{color:#e3c98d}#roster-bulk-dialog p{line-height:1.65;overflow-wrap:anywhere}#roster-bulk-permission-row{display:flex;gap:10px;align-items:flex-start;margin:20px 0}#roster-bulk-permission-row[hidden]{display:none}#roster-bulk-permission{width:20px;height:20px;flex:0 0 20px}.roster-bulk-actions{display:flex;flex-wrap:wrap;gap:8px}
 
 html:has(#roster-bulk-dialog[open]){overflow:hidden}
+
+.admin-workspace .duplicate-argument-warning{padding:.8rem 1rem;border-left:3px solid #d9b871;background:#30291d;color:#f0dfb9;line-height:1.6;overflow-wrap:anywhere}

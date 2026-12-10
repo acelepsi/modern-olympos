@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Modern Olympos — The Mythological Court</title>
-  <link rel="stylesheet" href="style.css?v=final-dossier-1" />
+  <link rel="stylesheet" href="style.css?v=court-reading-1" />
 </head>
-<body class="marble-bg">
+<body class="marble-bg court-reading-page">
 
   <!-- ================= SITE HEADER ================= -->
   <header class="site-header">
@@ -74,7 +74,7 @@
       </div>
       <div class="dossier-case">
         <div class="mugshot mugshot-placeholder trial-portrait" id="mugshot" aria-label="Mythological defendant portrait placeholder">Ω</div>
-        <div class="charge" id="defendant-charge"></div>
+        <div class="case-brief" id="case-brief"><div class="charge" id="defendant-charge"></div><div class="charge" id="case-brief-preview" hidden></div><button class="argument-toggle" id="case-brief-toggle" type="button" hidden>Read the full case brief</button></div>
       </div>
     <nav class="trial-progress" aria-label="Independent trial periods and completion">
       <ol><li id="phase-trial" data-state="upcoming"><span class="phase-number" aria-hidden="true">A</span><span>Arguments<small data-phase-state>Upcoming</small></span></li><li id="phase-verdict" data-state="upcoming"><span class="phase-number" aria-hidden="true">V</span><span>Jury voting<small data-phase-state>Upcoming</small></span></li><li id="phase-closed" data-state="upcoming"><span class="phase-number" aria-hidden="true">✓</span><span>Closed<small data-phase-state>Upcoming</small></span></li></ol>
@@ -83,18 +83,21 @@
       <button id="view-court-roster" class="roster-edge-handle" type="button" aria-label="View Court Roster" aria-haspopup="dialog" aria-controls="court-roster"><span class="roster-handle-icon" aria-hidden="true">☷</span><span class="roster-handle-label" aria-hidden="true">Court Roster</span></button>
     </header>
 
+    <section class="court-record-toolbar" aria-labelledby="court-record-heading">
+      <h2 id="court-record-heading">The Court Record</h2>
+      <div class="record-controls"><label>Search arguments and aliases<input id="record-search" type="search" maxlength="5000" placeholder="Search published arguments…" /></label><details id="record-options" class="record-options" open><summary>School, sort and reading controls</summary><div class="record-options-grid"><label>Public school<select id="record-school"><option value="">All public schools</option></select></label><label>Submission order<select id="record-sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label><label>Reading view<select id="record-view"><option value="both">Both Sides</option><option value="prosecution">Prosecution</option><option value="defense">Defense</option></select></label></div><div class="record-actions"><button type="button" id="record-expand">Expand all</button><button type="button" id="record-collapse">Collapse all</button></div></details></div>
+      <div class="record-summary"><p id="record-count" role="status" aria-live="polite">Loading court record…</p><button type="button" id="record-clear">Clear filters</button></div>
+    </section>
     <div id="court-tabs" class="court-tabs" role="tablist" aria-label="Arguments by side" hidden><button type="button" id="prosecution-tab" role="tab" aria-controls="prosecution-panel" aria-selected="true">Prosecution</button><button type="button" id="defense-tab" role="tab" aria-controls="defense-panel" aria-selected="false" tabindex="-1">Defense</button></div>
     <div class="trial-floor">
 
       <!-- ---------- PROSECUTION (left) ---------- -->
       <section id="prosecution-panel" class="column column--prosecution" aria-label="Prosecution">
         <div class="column-header">
-          <h2 class="nameplate" tabindex="-1">Prosecution</h2>
+          <h2 class="nameplate" tabindex="-1">Prosecution</h2><span class="side-published-count" id="prosecution-published-count">0 / 0 published</span>
         </div>
 
-        <div class="argument-feed" id="prosecution-feed">
-          <p class="empty-feed">No approved submissions yet.</p>
-        </div>
+        <div class="argument-feed" id="prosecution-feed"></div><p class="empty-feed" id="prosecution-reading-empty">Loading published arguments…</p>
 
         <!-- Composer: visible ONLY when signed in AND role === 'prosecutor'.
              Hidden by default for everyone else, including visitors —
@@ -121,12 +124,10 @@
       <!-- ---------- DEFENSE (right) ---------- -->
       <section id="defense-panel" class="column column--defense" aria-label="Defense">
         <div class="column-header">
-          <h2 class="nameplate" tabindex="-1">Defense</h2>
+          <h2 class="nameplate" tabindex="-1">Defense</h2><span class="side-published-count" id="defense-published-count">0 / 0 published</span>
         </div>
 
-        <div class="argument-feed" id="defense-feed">
-          <p class="empty-feed">No approved submissions yet.</p>
-        </div>
+        <div class="argument-feed" id="defense-feed"></div><p class="empty-feed" id="defense-reading-empty">Loading published arguments…</p>
 
         <form class="composer" id="defense-composer" hidden>
           <p class="submission-hint">Save a private draft, or send it to the administrator for approval.</p>
@@ -154,7 +155,7 @@
 
       <!-- Jury voting form: hidden entirely unless BOTH are true —
            jury voting open AND signed-in role is juror.
-           Never shown during the argument ('trial') phase, to anyone. -->
+           Argument submissions and jury voting may be open together. -->
       <form class="vote-form" id="jury-vote-form" hidden>
         <div class="vote-choice-row">
           <button type="button" data-choice="guilty" aria-pressed="false">Guilty</button>

@@ -42,6 +42,10 @@ jobs:
           sparse-checkout: |
             /court.html
             /style.css
+            /app.js
+            /court-reading.js
+            /court-ui.js
+            /school-attribution.js
       - name: Baseline hero screenshots with the same synthetic case
         if: github.event_name == 'pull_request'
         run: node tests/dossier-layout.browser.cjs
@@ -52,6 +56,23 @@ jobs:
         run: node tests/dossier-layout.browser.cjs
         env:
           HERO_SCREENSHOT_DIR: ${{ runner.temp }}/dossier-layout/after
+      - name: Baseline court reading screenshots with synthetic classroom content
+        if: github.event_name == 'pull_request'
+        run: node tests/court-reading.browser.cjs
+        env:
+          READING_BASELINE_DIR: ${{ github.workspace }}/dossier-baseline
+          READING_SCREENSHOT_DIR: ${{ runner.temp }}/court-reading/before
+      - name: Court reading controls, live updates, accessibility and native print
+        run: node tests/court-reading.browser.cjs
+        env:
+          READING_SCREENSHOT_DIR: ${{ runner.temp }}/court-reading/after
+      - name: Upload synthetic before-and-after courtroom reading screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: courtroom-reading-experience
+          path: ${{ runner.temp }}/court-reading
+          retention-days: 7
+          if-no-files-found: error
       - name: Upload synthetic dossier screenshots for review
         uses: actions/upload-artifact@v4
         with:

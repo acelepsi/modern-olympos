@@ -46,6 +46,7 @@ function harness(file) {
     Timestamp: MockTimestamp,
     setDoc: async () => {}, updateDoc: async () => {}, addDoc: async () => {}, serverTimestamp: () => 'server-time',
     signOut: async () => {}, signInWithEmailAndPassword: async () => {},
+    readingUpdates:[],setupCourtReading:()=>({reset(){for(const side of ['prosecution','defense'])get(side+'-feed').replaceChildren()},update(posts){c.readingUpdates.push(posts);if(!posts.length)for(const side of ['prosecution','defense'])get(side+'-feed').textContent='No approved submissions yet.'},fail(){},brief(value){get('defendant-charge').textContent=value}}),
     setupSchoolAdmin:()=>({creationSchool:()=>'',reload(){},publish:async()=>{}}),createSchoolAttribution:()=>({clear(){},render(){}}),
     createRosterBulkConfirmation:()=>({cancel(){},ask:async()=>false}),setupCourtRoster:()=>({select(){}}),filterRoleStudents:items=>items,COUNTRIES:{},saveRoleWithRoster:async(trial,uid,role)=>{await c.setDoc(['trials',trial,'assignments',uid],{role});return false},setRosterApproval:async()=>{},revokeStudentRosters:async()=>{},setupStudentBatchAdmin(){},setupEncyclopediaAdmin(){},deleteDoc:async()=>{},
     setupCourtTabs:()=>({select(){}}),setupCourtCounters(){},updateCourtCounters(){},renderTrialProgress(){},
@@ -53,7 +54,7 @@ function harness(file) {
     confirm: () => true, alert: message => { throw Error(message); },
     setTimeout() {}, queueMicrotask() {}, console, URL,
   };
-  vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'trial-periods.js'),'utf8').replace(/^export /gm,''),c);vm.runInContext(fs.readFileSync(path.join(root,'case-content.js'),'utf8').replace(/^export /gm,''),c);
+  vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'court-reading.js'),'utf8').split('let disclosureNumber=')[0].replace(/^export /gm,''),c);vm.runInContext(fs.readFileSync(path.join(root,'trial-periods.js'),'utf8').replace(/^export /gm,''),c);vm.runInContext(fs.readFileSync(path.join(root,'case-content.js'),'utf8').replace(/^export /gm,''),c);
   vm.runInContext(fs.readFileSync(path.join(root,'jury-reasoning.js'),'utf8').replace(/^export /gm,''),c);
   vm.runInContext(fs.readFileSync(path.join(root,'portraits.js'),'utf8').replace(/^export /gm,''),c);
   const accountModule=fs.readFileSync(path.join(root,'student-accounts.js'),'utf8').replace(/^export /gm,'');
@@ -941,8 +942,8 @@ test('trial switch restarts each relevant subscription once and ignores late pub
 test('court orders each published column oldest first with missing dates last',()=>{
  const h=harness('app.js');h.run("activeTrialId='case-a';refreshSubmissionListeners()");
  const posts=[['late','prosecution',20],['defense-late','defense',30],['undated','prosecution',null],['early','prosecution',10],['defense-early','defense',5]];
- h.snapshots.at(-1).next({docs:posts.map(([text,section,time])=>({data:()=>({text,section,createdAt:time===null?null:new MockTimestamp(time)})}))});
- const texts=id=>h.get(id).children.map(article=>article.children[1].textContent);
+ h.snapshots.at(-1).next({docs:posts.map(([text,section,time])=>({id:text,data:()=>({status:'published',text,section,createdAt:time===null?null:new MockTimestamp(time)})}))});
+ const texts=id=>Array.from(h.c.orderedArguments(h.c.readingUpdates.at(-1)).filter(post=>post.section===id.replace('-feed','')),post=>post.text);
  assert.deepEqual(texts('prosecution-feed'),['early','late','undated']);assert.deepEqual(texts('defense-feed'),['defense-early','defense-late']);
 });
 test('charge saves, restores, clears and omits absent legacy metadata',async()=>{
