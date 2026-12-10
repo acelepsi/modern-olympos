@@ -15,5 +15,5 @@ test('portrait frames constrain desktop/mobile and archive images without changi
  assert.match(css,/@media\(max-width:600px\)\{\s*\.dossier\{--portrait-width:104px;--portrait-height:96px/);
  assert.match(css,/\.archive-thumbnail\.trial-portrait\{width:48px;height:48px/);
  assert.match(css,/\.archive-character-portrait\.trial-portrait\{width:76px;height:76px/);
- assert.match(fs.readFileSync(path.join(root,'court.html'),'utf8'),/style\.css\?v=court-reading-1/);assert.match(fs.readFileSync(path.join(root,'archive.html'),'utf8'),/style\.css\?v=school-identity-1/);
+ assert.match(fs.readFileSync(path.join(root,'court.html'),'utf8'),/style\.css\?v=typography-polish-1/);assert.match(fs.readFileSync(path.join(root,'archive.html'),'utf8'),/style\.css\?v=typography-polish-1/);
 });

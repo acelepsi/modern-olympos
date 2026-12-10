@@ -80,4 +80,21 @@ jobs:
           path: ${{ runner.temp }}/dossier-layout
           retention-days: 7
           if-no-files-found: error
+      - name: Baseline public-page typography at matching zoom and viewports
+        if: github.event_name == 'pull_request'
+        run: node tests/public-typography.browser.cjs
+        env:
+          TYPOGRAPHY_BASELINE_DIR: ${{ github.workspace }}/dossier-baseline
+          TYPOGRAPHY_SCREENSHOT_DIR: ${{ runner.temp }}/public-typography/before
+      - name: Public-page consistency and compact courtroom in Chrome
+        run: node tests/public-typography.browser.cjs
+        env:
+          TYPOGRAPHY_SCREENSHOT_DIR: ${{ runner.temp }}/public-typography/after
+      - name: Upload three-page typography comparisons and computed metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-typography-consistency
+          path: ${{ runner.temp }}/public-typography
+          retention-days: 7
+          if-no-files-found: error
       - run: npm run prepare:site
