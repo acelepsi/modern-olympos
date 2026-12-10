@@ -126,11 +126,6 @@ a { color: inherit; }
   align-items: center;
 }
 
-@media (max-width: 720px) {
-  .site-header { flex-wrap: wrap; row-gap: 10px; }
-  .primary-nav { order: 3; flex-basis: 100%; justify-content: center; gap: 22px; }
-}
-
 .brand .seal-mini {
   width: 30px;
   height: 30px;
@@ -154,6 +149,11 @@ a { color: inherit; }
 
 /* -- logged-out state: small elegant Login button ------------------ */
 .login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.4;
+  text-decoration: none;
   background: transparent;
   border: 1px solid var(--verdict);
   color: var(--verdict-bright);
@@ -326,8 +326,8 @@ a { color: inherit; }
   --portrait-width:152px;--portrait-height:136px;--dossier-inline:56px;
   position:relative;isolation:isolate;display:grid;
   grid-template-areas:"heading" "case" "progress";
-  grid-template-columns:minmax(0,1fr);gap:16px;
-  padding:24px var(--dossier-inline);background:#10171b;
+  grid-template-columns:minmax(0,1fr);gap:8px;
+  padding:12px var(--dossier-inline);background:#10171b;
   border-top:1px solid #554c36;border-bottom:1px solid #706044;
 }
 .dossier::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(10,15,18,.18),rgba(10,15,18,.86) 25%,rgba(10,15,18,.88) 70%,rgba(10,15,18,.18)),url('courtroom-architecture.svg') center 15%/cover no-repeat}
@@ -335,9 +335,9 @@ a { color: inherit; }
 .dossier .charge-label{font-family:'Cormorant SC',Georgia,serif;font-size:.75rem;letter-spacing:.17em;color:#d9bd83}
 .dossier h1{font-family:'Cinzel Decorative','Cormorant Garamond',Georgia,serif;font-size:clamp(1.75rem,2.8vw,2.6rem);line-height:1.25;letter-spacing:.015em;margin:6px 0 0;color:#f7efdf;overflow-wrap:anywhere}
 .case-brief{min-width:0;max-width:78ch}
-.court-reading-page .case-brief .charge p{margin:0 0 .8em;white-space:pre-wrap}
+.court-reading-page .case-brief .charge p{margin:0 0 .55em;white-space:pre-wrap}
 .court-reading-page .case-brief .charge p:last-child{margin-bottom:0}
-.dossier-case{grid-area:case;justify-self:center;display:grid;grid-template-columns:var(--portrait-width) minmax(0,1fr);gap:28px;align-items:center;width:100%;max-width:calc(var(--portrait-width) + 28px + 78ch);min-width:0;font:1.18rem/1.65 'Cormorant Garamond',Georgia,serif}
+.dossier-case{grid-area:case;justify-self:center;display:grid;grid-template-columns:var(--portrait-width) minmax(0,1fr);gap:28px;align-items:center;width:100%;max-width:calc(var(--portrait-width) + 28px + 78ch);min-width:0;font:1rem/1.5 'Cormorant Garamond',Georgia,serif}
 .dossier .mugshot{
   position:relative;display:grid;place-items:center;box-sizing:border-box;overflow:hidden;
   width:var(--portrait-width);height:var(--portrait-height);
@@ -351,25 +351,25 @@ a { color: inherit; }
 .dossier .charge{min-width:0;width:100%;max-width:78ch;margin:0;font:inherit;color:#eee4d2;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 2px 12px #0008}
 .dossier .trial-progress{grid-area:progress;justify-self:center;min-width:0;width:min(100%,420px);padding:0;border:0;background:transparent}
 .dossier .trial-progress ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;gap:14px;margin:0;padding:0}
-.dossier .trial-progress li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.45rem;min-width:0;padding:0;border:0;background:none;color:#ddd3c1;font-size:.95rem;line-height:1.3;text-align:center;font-weight:400;white-space:nowrap}
-.dossier .trial-progress .phase-number{position:relative;z-index:1;display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border:1px solid #a09274;border-radius:50%;color:inherit;background:#141b1e;font-size:.75rem}
+.dossier .trial-progress li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:0;padding:0;border:0;background:none;color:#ddd3c1;font-size:.875rem;line-height:1.3;text-align:center;font-weight:400;white-space:nowrap}
+.dossier .trial-progress .phase-number{position:relative;z-index:1;display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border:1px solid #a09274;border-radius:50%;color:inherit;background:#141b1e;font-size:.75rem}
 .dossier .trial-progress [data-state=active]{color:#f0d299;font-weight:600}
 .dossier .trial-progress [data-state=active] .phase-number{border-color:#d9b871;background:#413723;color:#fff0c9}
 .dossier .trial-progress [data-state=completed] .phase-number{background:#2d3434;color:#ddd5c7;border-color:#9b927d}
 #my-ballot{white-space:pre-wrap;overflow-wrap:anywhere}
-.dossier .trial-progress small{display:block;margin-top:.2rem;color:inherit;font-size:.85rem;white-space:normal}
+.dossier .trial-progress small{display:block;margin-top:.125rem;color:inherit;font-size:.8rem;white-space:normal}
 #view-court-roster.roster-edge-handle{position:absolute;grid-area:case;z-index:3;left:calc(-1 * var(--dossier-inline));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:44px;min-height:44px;height:154px;padding:8px 4px;border:1px solid #a58a54;border-left:0;border-radius:0 5px 5px 0;background:#20272c;color:#e6cc92;font:inherit;box-shadow:2px 4px 12px #0004;transition:background .15s ease}
 .roster-handle-icon{font-size:1.35rem;line-height:1}.roster-handle-label{writing-mode:vertical-rl;transform:rotate(180deg);font-size:.8rem;letter-spacing:.04em}
 #view-court-roster:hover{background:#343a3a}#view-court-roster:focus-visible{outline:3px solid #e6cc92;outline-offset:-4px}
 @media(max-width:1100px){
- .dossier{--portrait-width:128px;--portrait-height:116px;gap:14px;padding-block:22px}
+ .dossier{--portrait-width:128px;--portrait-height:116px;gap:10px;padding-block:16px}
  .dossier h1{font-size:clamp(1.75rem,3.3vw,2.3rem)}
- .dossier-case{gap:24px;max-width:calc(var(--portrait-width) + 24px + 78ch);font-size:1rem}
+ .dossier-case{gap:24px;max-width:calc(var(--portrait-width) + 24px + 78ch)}
 }
 @media(max-width:600px){
- .dossier{--portrait-width:104px;--portrait-height:96px;--dossier-inline:18px;gap:14px;padding-block:20px}
+ .dossier{--portrait-width:104px;--portrait-height:96px;--dossier-inline:18px;gap:10px;padding-block:14px}
  .dossier h1{font-size:clamp(1.6rem,6vw,2rem)}
- .dossier-case{grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px;max-width:78ch;font-size:1rem}
+ .dossier-case{grid-template-columns:minmax(0,1fr);justify-items:center;gap:10px;max-width:78ch}
  .dossier .trial-progress ol{gap:12px}
  #view-court-roster.roster-edge-handle{top:9px;transform:none;height:78px;gap:4px}
  .roster-handle-label{writing-mode:horizontal-tb;transform:none;font-size:.72rem;line-height:1.2;text-align:center;letter-spacing:normal}
@@ -402,35 +402,34 @@ a { color: inherit; }
 .court-reading-page .column--prosecution .column-header{background:#291a21;color:#f2c2c8}
 .court-reading-page .column--defense .column-header{background:#171f34;color:#c4cff8}
 .court-reading-page .side-published-count{font-size:.9rem;line-height:1.5;color:#e0d9ca}
-.court-reading-page .argument-feed{padding:20px;display:flex;flex-direction:column;gap:22px;min-width:0;overflow:visible}
-.court-reading-page .argument-card{min-width:0;padding:22px;border:1px solid #53493d;border-left:4px solid #9c6971;border-radius:4px;background:#252022;color:#f3ede0;overflow-wrap:anywhere;box-shadow:0 4px 14px #0002}
+.court-reading-page .argument-feed{padding:16px;display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}
+.court-reading-page .argument-card{min-width:0;padding:18px;border:1px solid #53493d;border-left:4px solid #9c6971;border-radius:4px;background:#252022;color:#f3ede0;overflow-wrap:anywhere;box-shadow:0 4px 14px #0002}
 .court-reading-page .column--defense .argument-card{border-left-color:#6c7bb7;background:#1e2330}
-.court-reading-page .argument-card .meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 16px;margin-bottom:18px;color:#d4c9b8;font-size:.95rem;line-height:1.5}
-.court-reading-page .argument-card .author{flex:1 1 200px;margin:0;color:#f6eddf;font:600 1.05rem/1.5 'Source Sans 3',sans-serif;overflow-wrap:anywhere}
+.court-reading-page .argument-card .meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin-bottom:12px;color:#d4c9b8;font-size:.95rem;line-height:1.5}
+.court-reading-page .argument-card .author{flex:1 1 200px;margin:0;color:#f6eddf;font:600 1rem/1.5 'Source Sans 3',sans-serif;overflow-wrap:anywhere}
 .court-reading-page .argument-date{font-size:.9rem;color:#d4c9b8}
-.court-reading-page .argument-card .school-attribution{flex-basis:100%;font-size:.95rem;line-height:1.5;color:#e1d7c6}
-.court-reading-page .argument-card .text{max-width:70ch;margin-inline:auto;color:#f3ede0;font:400 1.075rem/1.7 'Source Sans 3',sans-serif;overflow-wrap:anywhere}
-.court-reading-page .text p{margin:0 0 1em;white-space:pre-wrap;overflow-wrap:anywhere}
+.court-reading-page .argument-card .school-attribution{flex-basis:100%;font-size:.9rem;line-height:1.5;color:#e1d7c6}
+.court-reading-page .argument-card .text{max-width:70ch;margin-inline:auto;color:#f3ede0;font:400 1rem/1.65 'Source Sans 3',sans-serif;overflow-wrap:anywhere}
+.court-reading-page .text p{margin:0 0 .8em;white-space:pre-wrap;overflow-wrap:anywhere}
 .court-reading-page .text p:last-child{margin-bottom:0}
 .court-reading-page .argument-toggle,.court-reading-page .record-actions button,.court-reading-page .record-summary button{min-height:44px;padding:.55rem .85rem;border:1px solid #a68c58;border-radius:4px;background:#28251f;color:#f0d299;font:600 .95rem/1.4 'Source Sans 3',sans-serif;cursor:pointer}
-.court-reading-page .argument-toggle{margin-top:16px}
+.court-reading-page .argument-toggle{margin-top:12px}
 .court-reading-page .argument-toggle:hover,.court-reading-page .record-actions button:hover{background:#393022}
 .court-reading-page .evidence-chip::after{content:'';display:inline-block;width:.55em;height:.55em;margin-left:.55em;border-top:2px solid currentColor;border-right:2px solid currentColor;background:linear-gradient(135deg,transparent 42%,currentColor 44% 56%,transparent 58%);vertical-align:.05em}
-.court-reading-page .evidence-chip{display:table;max-width:100%;margin-top:18px;padding:.4rem .7rem;border:1px solid #8f7951;border-radius:4px;background:#171b22;color:#f0d299;text-decoration:underline;text-underline-offset:3px;font-size:.95rem;overflow-wrap:anywhere}
-.court-reading-page .court-record-toolbar{width:100%;max-width:1460px;margin:22px auto 0;padding:20px 24px;background:#1b2024;border-block:1px solid #6d5d40}
-.court-reading-page .court-record-toolbar h2{margin:0 0 14px;color:#f0d299;font-size:1.55rem}
-.court-reading-page .record-controls{display:grid;grid-template-columns:minmax(200px,2fr) minmax(0,4.5fr);gap:14px;align-items:start}
+.court-reading-page .evidence-chip{display:table;max-width:100%;margin-top:14px;padding:.4rem .7rem;border:1px solid #8f7951;border-radius:4px;background:#171b22;color:#f0d299;text-decoration:underline;text-underline-offset:3px;font-size:.95rem;overflow-wrap:anywhere}
+.court-reading-page .court-record-toolbar{width:100%;max-width:1460px;margin:16px auto 0;padding:14px 20px;background:#1b2024;border-block:1px solid #6d5d40}
+.court-reading-page .court-record-toolbar h2{margin:0 0 10px;color:#f0d299;font-size:1.4rem}
+.court-reading-page .record-controls{display:grid;grid-template-columns:minmax(200px,2fr) minmax(0,4.5fr);gap:10px;align-items:start}
 .court-reading-page .record-options{min-width:0}
 .court-reading-page .record-options summary{display:none;min-height:44px;padding:.65rem 0;color:#f0d299;cursor:pointer}
-.court-reading-page .record-options-grid{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:14px}
-.court-reading-page .record-controls label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.95rem;color:#ece4d5}
+.court-reading-page .record-options-grid{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:10px}
+.court-reading-page .record-controls label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:.95rem;color:#ece4d5}
 .court-reading-page .record-controls input,.court-reading-page .record-controls select{min-width:0;width:100%;min-height:44px;padding:.6rem .7rem;border:1px solid #817256;border-radius:4px;background:#131a20;color:#f3ede0;font:inherit}
 .court-reading-page .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:0}
-.court-reading-page .record-summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px}
+.court-reading-page .record-summary{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px}
 .court-reading-page .record-summary p{flex:1 1 280px;margin:0;font-size:.95rem;color:#d4c9b8}
 .court-reading-page button:disabled{opacity:.6;cursor:default}
 .court-reading-page .court-tabs{max-width:1460px;margin-inline:auto}
-.court-reading-page .primary-nav a{font-size:1rem}
 
 .empty-state {
   margin: auto;
@@ -743,8 +742,6 @@ a { color: inherit; }
   .divider { display: none; }
   .vote-choice-row { flex-direction: column; }
   .court-reading-page .column-header{padding:12px 18px}
-  .court-reading-page .argument-feed{padding:16px}
-  .court-reading-page .argument-card{padding:18px}
 
 }
 
@@ -911,7 +908,7 @@ html:has(#court-roster[open]){overflow:hidden}
 @media(max-width:600px){#court-roster h2{font-size:1.75rem}}
 
 @media(max-width:520px){
- .court-reading-page .court-record-toolbar{padding:18px 16px}
+ .court-reading-page .court-record-toolbar{padding:14px 16px}
  .court-reading-page .record-options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .court-reading-page .record-options-grid label:first-child{grid-column:1/-1}
  .court-reading-page .argument-feed{padding:12px}
