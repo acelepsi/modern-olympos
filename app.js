@@ -1,3 +1,4 @@
+import {trialPeriods,validBallot} from './trial-periods.js';
 import {setupCourtRoster} from './court-roster.js';
 import {createSchoolAttribution} from './school-attribution.js';
 import {renderTrialProgress,updateCourtCounters,setupCourtCounters,setupCourtTabs,createVoteConfirmation} from './court-ui.js';
@@ -19,7 +20,7 @@ import {
 import {
   getFirestore, connectFirestoreEmulator,
   doc,
-  getDoc,
+  getDoc,getDocFromServer,
   onSnapshot,
   collection, addDoc, updateDoc, setDoc, query, where, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
@@ -128,7 +129,7 @@ function clearPrivateContext() {
   checkingVote = false;
   ballotLookupFailed = false;
   ballotError = '';
-  selectedChoice = null;
+  selectedChoice = null;ballotDraftDirty=false;
   for (const side of ['prosecution', 'defense']) {
     const form = document.getElementById(side + '-composer');
     form.reset();
@@ -147,7 +148,7 @@ function clearPrivateContext() {
     button.setAttribute('aria-pressed', 'false');
   });
   document.getElementById('jury-selection-status').textContent = 'No verdict selected.';
-  voteStatus.textContent = '';
+  voteStatus.textContent = '';document.getElementById('my-ballot').textContent='';
   retryBallot.hidden = true;
   if (stopMine) stopMine();
   stopMine = null;
@@ -281,7 +282,7 @@ unsubscribeActiveTrial = onSnapshot(doc(db, "settings", "currentTrial"), snap =>
       if (title) title.textContent = data.title || activeTrialId;
       renderPortrait(document.getElementById("mugshot"),data.portraitUrl,`Portrait for ${data.title||activeTrialId}`);
       if (charge) {charge.textContent = typeof data.charge==='string'?data.charge:"";charge.hidden=!charge.textContent;}
-      setTrialStatus(data.status || "closed",['trial','verdict','closed'].includes(data.status));
+      currentTrial={...data};setTrialStatus(data.status || "closed",['trial','verdict','closed'].includes(data.status));
       refreshMyVote();
     }, err => { if (revision !== trialRevision)return;courtRoster.select(null);clearPrivateContext();renderPortrait(document.getElementById("mugshot"),null);currentTrial.verdictSummary=null;setTrialStatus("closed",false);document.getElementById("court-status").textContent="Unable to load this trial. Reload to retry."; });
   }
@@ -328,7 +329,7 @@ const PROSECUTION_LOCKED_TEXT = "Only Prosecutors may post here. Log in from the
 const DEFENSE_LOCKED_TEXT = "Only defense representatives may post here. Log in from the header to participate.";
 
 function applyComposerVisibility(session) {
-  const role = currentTrial.status === "trial" ? (session?.role ?? null) : null;
+  const role = trialPeriods(currentTrial).argumentsOpen ? (session?.role ?? null) : null;
 
   // Prosecution column: visible ONLY for a signed-in prosecutor.
   const isProsecutor = role === "prosecutor";
@@ -352,8 +353,8 @@ function applyComposerVisibility(session) {
 let currentTrial = { status: "trial" };
 
 function setTrialStatus(status,known=true) {
-  renderTrialProgress(known?status:null);
-  if(status!=='verdict')voteConfirmation.cancel();
+  renderTrialProgress(known?{...currentTrial,status}:null);
+  if(!trialPeriods({...currentTrial,status}).votingOpen)voteConfirmation.cancel();
   currentTrial.status = status;
   applyJuryVisibility(lastKnownSession);
   applyComposerVisibility(lastKnownSession);
@@ -383,15 +384,16 @@ function renderPublicVerdict() {
 }
 function applyJuryVisibility(session) {
   lastKnownSession = session;
-  if(session?.role!=='juror'||alreadyVoted)voteConfirmation.cancel();
-  const canVote = !!(session && session.role === 'juror' && activeTrialId && currentTrial.status === 'verdict' && !alreadyVoted && !checkingVote && !ballotLookupFailed);
+  if(session?.role!=='juror'||!trialPeriods(currentTrial).votingOpen)voteConfirmation.cancel();
+  const canVote = !!(session && session.role === 'juror' && activeTrialId && trialPeriods(currentTrial).votingOpen && !checkingVote && !ballotLookupFailed);
   el.juryVoteForm.hidden = !canVote;
-  retryBallot.hidden = !(session?.role === 'juror' && ballotLookupFailed && !checkingVote && currentTrial.status === 'verdict');
-  if (voteStatus) voteStatus.textContent = currentTrial.status === 'closed' ? 'Voting closed.' :
-    ballotError && session?.role === 'juror' ? ballotError :
-    alreadyVoted && session?.role === 'juror' ? 'Your final vote was recorded. Thank you.' :
-    checkingVote && session?.role === 'juror' ? 'Checking your ballot…' :
-    currentTrial.status === 'verdict' && session?.role !== 'juror' ? 'Voting is open for assigned jurors only.' : '';
+  retryBallot.hidden = !(session?.role === 'juror' && ballotLookupFailed && !checkingVote);
+  document.getElementById('my-ballot').hidden=session?.role!=='juror';
+  document.getElementById('jury-updates-notice').hidden=!trialPeriods(currentTrial).votingOpen;
+  if (voteStatus) voteStatus.textContent = ballotError && session?.role === 'juror' ? ballotError : !trialPeriods(currentTrial).votingOpen ? (trialPeriods(currentTrial).votingClosed?'Voting permanently closed. Saved ballots cannot be changed.':'Voting is not open.') :
+    checkingVote && session?.role === 'juror' ? (ballotWriteInFlight?'Saving your ballot…':'Checking your ballot…') :
+    alreadyVoted && session?.role === 'juror' ? 'Your latest vote was recorded. You can update it while voting is open.' :
+    trialPeriods(currentTrial).votingOpen && session?.role !== 'juror' ? 'Voting is open for assigned jurors only.' : '';
 }
 async function refreshMyVote() {
   // Snapshot-driven refreshes must not unlock an unacknowledged write.
@@ -407,19 +409,24 @@ async function refreshMyVote() {
   }
   checkingVote=true;applyJuryVisibility(lastKnownSession);
   try{
-    const snap=await getDoc(doc(db,'trials',context.trialId,'votes',context.uid));
+    const snap=await getDocFromServer(doc(db,'trials',context.trialId,'votes',context.uid));
     if(rev!==voteRevision || !isCurrentContext(context))return;
     alreadyVoted=snap.exists();
+    const saved=alreadyVoted?snap.data():null;
+    if(saved&&!validBallot(saved))throw Error('Saved ballot is invalid. Ask the administrator to review it.');
+    document.getElementById('my-ballot').textContent=saved?`Your saved verdict: ${saved.choice==='guilty'?'Guilty':'Not Guilty'}. ${saved.reason}`:'';
+    if(saved&&!ballotDraftDirty){selectedChoice=saved.choice;el.voteJustification.value=saved.reason;el.voteChoiceButtons.forEach(button=>{const selected=button.dataset.choice===selectedChoice;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected))});document.getElementById('jury-selection-status').textContent='Saved verdict: '+(saved.choice==='guilty'?'Guilty':'Not Guilty')+'.';updateCourtCounters();}
   }catch(err){if(rev!==voteRevision || !isCurrentContext(context))return;ballotLookupFailed=true;ballotError='Cannot verify ballot: '+(err.code||err.message)+'. Retry the ballot check.';}
   if(rev===voteRevision && isCurrentContext(context)){checkingVote=false;applyJuryVisibility(lastKnownSession);}
 }
 // -----------------------------------------------------------------
-// Jury selection and immutable ballot submission.
+// Jury selection: one replaceable private ballot until voting permanently closes.
 // -----------------------------------------------------------------
-let selectedChoice = null;
+let selectedChoice = null;let ballotDraftDirty=false;
+el.voteJustification.addEventListener('input',()=>{ballotDraftDirty=true});
 el.voteChoiceButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    selectedChoice = btn.dataset.choice;
+    selectedChoice = btn.dataset.choice;ballotDraftDirty=true;
     el.voteChoiceButtons.forEach((b) => {
       b.classList.toggle("selected", b === btn);
       b.setAttribute("aria-pressed", String(b === btn));
@@ -435,7 +442,7 @@ el.juryVoteForm.addEventListener('submit', async (e) => {
   if(!['guilty','not-guilty'].includes(choice)){voteStatus.textContent='Select Guilty or Not Guilty.';return}
   if(reason.length<15 || reason.length>2000){voteStatus.textContent='Write a reason between 15 and 2000 characters.';el.voteJustification.focus();return}
   const context=captureContext();
-  const eligible=()=>isCurrentContext(context)&&auth.currentUser&&activeTrialId&&currentTrial.status==='verdict'&&currentProfile?.active===true&&currentProfile?.accountType==='student'&&currentAssignment?.role==='juror'&&!alreadyVoted&&!checkingVote&&!ballotLookupFailed;
+  const eligible=()=>isCurrentContext(context)&&auth.currentUser&&activeTrialId&&trialPeriods(currentTrial).votingOpen&&currentProfile?.active===true&&currentProfile?.accountType==='student'&&currentAssignment?.role==='juror'&&!checkingVote&&!ballotLookupFailed;
   if(!eligible())return;
   const review={context};pendingVoteReview=review;
   document.getElementById('cast-vote').disabled=true;
@@ -450,10 +457,9 @@ el.juryVoteForm.addEventListener('submit', async (e) => {
   try{
     await setDoc(doc(db,'trials',context.trialId,'votes',context.uid),{choice,reason,castAt:serverTimestamp()});
     if(!isCurrentContext(context))return;
-    alreadyVoted=true;el.voteJustification.value='';selectedChoice=null;updateCourtCounters();
-    el.voteChoiceButtons.forEach(b=>{b.classList.remove('selected');b.setAttribute('aria-pressed','false')});
-    document.getElementById('jury-selection-status').textContent='No verdict selected.';
-    voteStatus.textContent='Your final vote was recorded.';
+    alreadyVoted=true;ballotDraftDirty=false;
+    document.getElementById('my-ballot').textContent=`Your saved verdict: ${choice==='guilty'?'Guilty':'Not Guilty'}. ${reason}`;
+    voteStatus.textContent='Your latest vote is saved.';
   }catch(err){if(!isCurrentContext(context))return;ballotError='Vote failed: '+(err.code||err.message)+'. Your vote has not been confirmed. Retry or reload to check your ballot.';}
   finally{if(isCurrentContext(context)){ballotWriteInFlight=false;checkingVote=false;applyJuryVisibility(lastKnownSession);}}
 });
@@ -532,7 +538,7 @@ for(const side of ['prosecution','defense']){
   const user=auth.currentUser;
   const context=captureContext(),saveKey=context.generation+':'+side;
   if(pendingSubmissionSaves.has(saveKey))return;
-  if(!user||!activeTrialId||currentTrial.status!=='trial'||currentProfile?.active!==true||currentProfile?.accountType!=='student'||currentAssignment?.role!==(side==='prosecution'?'prosecutor':'defender')){feedback.textContent='You cannot submit in this trial or role.';return}
+  if(!user||!activeTrialId||!trialPeriods(currentTrial).argumentsOpen||currentProfile?.active!==true||currentProfile?.accountType!=='student'||currentAssignment?.role!==(side==='prosecution'?'prosecutor':'defender')){feedback.textContent='You cannot submit in this trial or role.';return}
   const body=form.querySelector('textarea').value.trim(),link=form.querySelector('input[type=url]').value.trim();
   if(!body||body.length>5000){feedback.textContent='Please enter between 1 and 5000 characters.';return}
   const original=form.dataset.editId?mySubmissions.find(post=>post.id===form.dataset.editId):null;

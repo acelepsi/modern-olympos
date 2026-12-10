@@ -57,7 +57,7 @@ test('late authorization and failed save never claim success or reveal old draft
  const next=await admin();fill(next);next.c.setDoc=async()=>{throw {code:'unavailable'}};await next.get('entry-form').handlers.submit({preventDefault(){}});assert.match(next.get('entry-feedback').textContent,/not confirmed/);assert.equal(next.get('entry-name').value,'Synthetic Figure');
 });
 test('guide preserves classroom privacy and new page ships without generated biographies',()=>{
- const guide=read('how-it-works.html');for(const text of ['Classroom roles','How a trial progresses','Before you post','Do not include identifying details.','Closure and published votes cannot be undone.'])assert.ok(guide.includes(text));assert.match(read('who-is-who.html'),/id="encyclopedia-list"/);assert.doesNotMatch(read('who-is-who.html'),/Prometheus was|Medusa was/);
+ const guide=read('how-it-works.html');for(const text of ['Classroom roles','How a trial progresses','Before you post','Do not include identifying details.','Voting closure and published totals cannot be undone.'])assert.ok(guide.includes(text));assert.match(read('who-is-who.html'),/id="encyclopedia-list"/);assert.doesNotMatch(read('who-is-who.html'),/Prometheus was|Medusa was/);
 });
 
 test('related trial reads are deduplicated per load and never repeat during filtering',async()=>{

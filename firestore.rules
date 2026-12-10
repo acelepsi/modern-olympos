@@ -91,19 +91,36 @@ service cloud.firestore {
      || (resource.data.status == 'closed' && request.resource.data.status == 'closed')
      || (resource.data.status == 'verdict' && request.resource.data.status in ['verdict','closed'])
      || !(resource.data.status in ['verdict','closed']); }
+   function periodsValid() {
+    return request.resource.data.get('argumentsOpen',false) is bool && request.resource.data.get('votingOpen',false) is bool && request.resource.data.get('votingClosed',false) is bool
+     && (request.resource.data.status != 'closed' || (!request.resource.data.get('argumentsOpen',false) && !request.resource.data.get('votingOpen',false)))
+     && (!request.resource.data.get('votingClosed',false) || !request.resource.data.get('votingOpen',false));
+   }
+   function votingTransition() {
+    let before=resource.data.get('votingOpen',resource.data.status == 'verdict');
+    let after=request.resource.data.get('votingOpen',request.resource.data.status == 'verdict');
+    return !before || after || request.resource.data.get('votingClosed',false) || request.resource.data.status == 'closed';
+   }
+   function argumentsAllowed() { let trial=get(/databases/$(database)/documents/trials/$(trialId)).data;
+    return trial.status in ['trial','verdict'] && !('verdictSummary' in trial) && trial.get('argumentsOpen',trial.status == 'trial') == true; }
+   function votingAllowed() { let trial=get(/databases/$(database)/documents/trials/$(trialId)).data;
+    return trial.status in ['trial','verdict'] && !('verdictSummary' in trial) && !trial.get('votingClosed',false) && trial.get('votingOpen',trial.status == 'verdict') == true; }
+   function juryFrozen() { let trial=get(/databases/$(database)/documents/trials/$(trialId)).data; return trial.status == 'closed' || trial.get('votingClosed',false) || 'verdictSummary' in trial; }
    function validPortrait() { return !('portraitUrl' in request.resource.data) ||
      (request.resource.data.portraitUrl is string && request.resource.data.portraitUrl.size() <= 2000 &&
       (request.resource.data.portraitUrl == '' || request.resource.data.portraitUrl.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$'))); }
    function validCharge() { return !('charge' in request.resource.data) ||
      (request.resource.data.charge is string && request.resource.data.charge.size() <= 2000); }
    allow read: if true;
-   allow create: if admin() && request.resource.data.keys().hasOnly(['title','status','portraitUrl','charge']) && validPortrait() && validCharge() && request.resource.data.title is string && request.resource.data.status in ['trial','verdict','closed'];
-   allow update: if admin() && forwardPhase() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','status','verdictSummary','portraitUrl','charge'])
+   allow create: if admin() && periodsValid() && request.resource.data.keys().hasOnly(['title','status','portraitUrl','charge','argumentsOpen','votingOpen','votingClosed']) && validPortrait() && validCharge() && request.resource.data.title is string && request.resource.data.status in ['trial','verdict','closed'];
+   allow update: if admin() && forwardPhase() && periodsValid() && votingTransition()
+     && (!resource.data.get('votingClosed',false) || request.resource.data.get('votingClosed',false))
+     && (!(resource.data.status == 'closed' || 'verdictSummary' in resource.data) || (!request.resource.data.get('argumentsOpen',false) && !request.resource.data.get('votingOpen',false))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','status','verdictSummary','portraitUrl','charge','argumentsOpen','votingOpen','votingClosed'])
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['charge']) || validCharge())
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['portraitUrl']) || validPortrait()) && request.resource.data.title is string && request.resource.data.status in ['trial','verdict','closed']
      && (!('verdictSummary' in resource.data) || request.resource.data.status == 'closed')
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verdictSummary']) ||
-       (resource.data.status == 'closed' && request.resource.data.status == 'closed' &&
+       (resource.data.status == 'closed' && request.resource.data.status == 'closed' && !request.resource.data.get('argumentsOpen',false) && !request.resource.data.get('votingOpen',false) &&
         !('verdictSummary' in resource.data) &&
         request.resource.data.verdictSummary.keys().hasOnly(['guilty','notGuilty']) &&
         request.resource.data.verdictSummary.guilty is int && request.resource.data.verdictSummary.guilty >= 0 &&
@@ -166,17 +183,17 @@ service cloud.firestore {
       && get(/databases/$(database)/documents/students/$(uid)).data.accountType == 'student'
       && exists(/databases/$(database)/documents/trials/$(trialId)/assignments/$(uid))
       && get(/databases/$(database)/documents/trials/$(trialId)/assignments/$(uid)).data.role == 'juror'
-      && get(/databases/$(database)/documents/trials/$(trialId)).data.status == 'verdict'; }
+      && votingAllowed(); }
     allow get: if admin() || (request.auth != null && request.auth.uid == uid);
     allow list: if admin();
-    allow create: if eligible()
+    allow create, update: if eligible()
       && request.resource.data.keys().hasOnly(['choice','reason','castAt'])
       && request.resource.data.choice in ['guilty','not-guilty']
       && request.resource.data.reason is string
       && request.resource.data.reason.trim().size() >= 15
       && request.resource.data.reason.size() <= 2000
       && request.resource.data.castAt == request.time;
-    allow update, delete: if false;
+    allow delete: if false;
    }
    match /submissions/{submissionId} {
     function signedStudent() { return request.auth != null &&
@@ -185,7 +202,7 @@ service cloud.firestore {
       get(/databases/$(database)/documents/students/$(request.auth.uid)).data.accountType == 'student'; }
     function assignedRole() { return get(/databases/$(database)/documents/trials/$(trialId)/assignments/$(request.auth.uid)).data.role; }
     function canSubmit() { return signedStudent() &&
-      get(/databases/$(database)/documents/trials/$(trialId)).data.status == 'trial' &&
+      argumentsAllowed() &&
       exists(/databases/$(database)/documents/trials/$(trialId)/assignments/$(request.auth.uid)) &&
       ((request.resource.data.section == 'prosecution' && assignedRole() == 'prosecutor') ||
        (request.resource.data.section == 'defense' && assignedRole() == 'defender')); }
@@ -207,7 +224,7 @@ service cloud.firestore {
       request.resource.data.status in ['draft','pending'] && request.resource.data.feedback == '' &&
       request.resource.data.createdAt == request.time;
     allow update: if
-      (admin() && resource.data.status == 'pending' &&
+      (admin() && !('verdictSummary' in get(/databases/$(database)/documents/trials/$(trialId)).data) && resource.data.status == 'pending' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','feedback']) &&
         ((request.resource.data.status == 'published' && request.resource.data.feedback == '') ||
          (request.resource.data.status == 'returned' && request.resource.data.feedback is string &&
@@ -272,7 +289,8 @@ service cloud.firestore {
    match /assignments/{uid} {
     allow get: if own(uid) || admin();
     allow list: if admin();
-    allow create, update: if admin() && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role in ['unassigned','prosecutor','defender','juror'] && rosterRoleSynced(uid);
+    allow create, update: if admin() && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role in ['unassigned','prosecutor','defender','juror'] && rosterRoleSynced(uid)
+     && (!juryFrozen() || (request.resource.data.role != 'juror' && (!exists(/databases/$(database)/documents/trials/$(trialId)/assignments/$(uid)) || resource.data.role != 'juror')) || (exists(/databases/$(database)/documents/trials/$(trialId)/assignments/$(uid)) && request.resource.data.role == resource.data.role));
     allow delete: if false;
    }
   }
