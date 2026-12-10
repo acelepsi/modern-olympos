@@ -20,17 +20,18 @@ export function setupCourtCounters(){
 }
 export function setupCourtTabs(media=window.matchMedia('(max-width: 860px)')){
   const names=['prosecution','defense'],tabs=names.map(name=>document.getElementById(name+'-tab')),panels=names.map(name=>document.getElementById(name+'-panel'));
-  let selected=0;
+  let selected=0,mode='both';const subscribers=new Set();
   function render(){
-    document.getElementById('court-tabs').hidden=!media.matches;
+    document.getElementById('court-tabs').hidden=!media.matches||mode!=='both';
     tabs.forEach((tab,index)=>{tab.setAttribute('aria-selected',String(index===selected));tab.tabIndex=index===selected?0:-1});
     panels.forEach((panel,index)=>{
-      panel.hidden=media.matches&&index!==selected;
-      if(media.matches){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',names[index]+'-tab');panel.tabIndex=0}
+      panel.hidden=mode==='both'?(media.matches&&index!==selected):names[index]!==mode;
+      if(media.matches&&mode==='both'){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',names[index]+'-tab');panel.tabIndex=0}
       else{panel.removeAttribute('role');panel.removeAttribute('aria-labelledby');panel.removeAttribute('tabindex')}
     });
+    for(const listener of subscribers)listener({mode,selected:names[selected],mobile:media.matches});
   }
-  function select(name,focus=false){selected=names.indexOf(name);if(selected<0)selected=0;render();if(focus&&media.matches)tabs[selected].focus()}
+  function select(name,focus=false){if(mode!=='both')mode=name;selected=names.indexOf(name);if(selected<0)selected=0;render();if(focus&&media.matches)tabs[selected].focus()}
   tabs.forEach((tab,index)=>{
     tab.addEventListener('click',()=>select(names[index]));
     tab.addEventListener('keydown',event=>{
@@ -45,7 +46,7 @@ export function setupCourtTabs(media=window.matchMedia('(max-width: 860px)')){
     if(media.matches&&panelIndex>=0)selected=panelIndex;
     const wasTab=tabs.includes(focused);render();if(!media.matches&&wasTab)panels[selected].querySelector('h2').focus();
   });
-  render();return {select};
+  render();return {select,setMode(value){mode=['prosecution','defense'].includes(value)?value:'both';render()},subscribe(listener){subscribers.add(listener);listener({mode,selected:names[selected],mobile:media.matches});return ()=>subscribers.delete(listener)}};
 }
 export function createVoteConfirmation(dialog){
   let pending=null;

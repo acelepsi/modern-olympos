@@ -1,3 +1,4 @@
+import {duplicateArguments} from './court-reading.js';
 import {trialPeriods,juryParticipation} from './trial-periods.js';
 import {planRosterBulk,runRosterBulk,createRosterBulkConfirmation} from './roster-bulk.js';
 import {saveRoleWithRoster,setRosterApproval,revokeStudentRosters,filterRoleStudents} from './roster-data.js';
@@ -221,12 +222,14 @@ async function loadReviewQueue(){
   const snap=await getDocs(collection(db,'trials',context.trialId,'submissions'));
   if(!currentPanel(context,'review',request))return false;
   const list=$('review-list');list.replaceChildren();
-  const pending=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status==='pending');
+  const reviewPosts=snap.docs.map(d=>({...d.data(),id:d.id})),duplicates=duplicateArguments(reviewPosts);
+  const pending=reviewPosts.filter(x=>x.status==='pending');
   const label=document.createElement('p');label.textContent=pending.length?`Pending submissions for ${context.trialId}`:`No pending submissions for ${context.trialId}.`;list.append(label);
   for(const post of pending){
    const wrap=document.createElement('div');wrap.className='panel';
    const heading=document.createElement('h3');heading.textContent=`${post.authorName||post.authorUid} — ${post.section}`;
    const body=document.createElement('p');body.textContent=post.text;wrap.append(heading,body);
+   if(duplicates.has(post.id)){const warning=document.createElement('p');warning.className='duplicate-argument-warning';warning.setAttribute('role','note');warning.textContent=`Possible duplicate: ${duplicates.get(post.id)} other pending or published argument(s) by this author on the same side have identical text after whitespace normalization. Advisory only; review and moderate normally.`;wrap.append(warning)}
    if(post.evidenceUrl){try{const url=new URL(post.evidenceUrl);if(['http:','https:'].includes(url.protocol)){const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Evidence link';wrap.append(link)}}catch{}}
    const feedback=document.createElement('input');feedback.placeholder='Feedback for return (required)';feedback.maxLength=1000;feedback.style.width='min(95%, 500px)';wrap.append(feedback);
    const buttons=[];

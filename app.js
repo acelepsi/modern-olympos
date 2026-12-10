@@ -1,8 +1,9 @@
+import {setupCourtReading} from './court-reading.js';
 import {trialPeriods,validBallot} from './trial-periods.js';
 import {setupCourtRoster} from './court-roster.js';
 import {createSchoolAttribution} from './school-attribution.js';
 import {renderTrialProgress,updateCourtCounters,setupCourtCounters,setupCourtTabs,createVoteConfirmation} from './court-ui.js';
-import {chronologicalSubmissions,validEvidence} from './case-content.js';
+import {validEvidence} from './case-content.js';
 // =================================================================
 // MODERN OLYMPOS — app.js (public-first, modal-login)
 // =================================================================
@@ -281,7 +282,7 @@ unsubscribeActiveTrial = onSnapshot(doc(db, "settings", "currentTrial"), snap =>
       renderPublicVerdict();
       if (title) title.textContent = data.title || activeTrialId;
       renderPortrait(document.getElementById("mugshot"),data.portraitUrl,`Portrait for ${data.title||activeTrialId}`);
-      if (charge) {charge.textContent = typeof data.charge==='string'?data.charge:"";charge.hidden=!charge.textContent;}
+      if (charge) readingCourt.brief(typeof data.charge==='string'?data.charge:'');
       currentTrial={...data};setTrialStatus(data.status || "closed",['trial','verdict','closed'].includes(data.status));
       refreshMyVote();
     }, err => { if (revision !== trialRevision)return;courtRoster.select(null);clearPrivateContext();renderPortrait(document.getElementById("mugshot"),null);currentTrial.verdictSummary=null;setTrialStatus("closed",false);document.getElementById("court-status").textContent="Unable to load this trial. Reload to retry."; });
@@ -471,16 +472,7 @@ let publishedTrial = null, mineContext = null;
 const argumentSchools=createSchoolAttribution({db,doc,onSnapshot});
 const pendingSubmissionSaves=new Set();
 let mySubmissions = [];
-function renderPost(container, data) {
-  const article=document.createElement('article');article.className='argument-card';
-  const meta=document.createElement('div');meta.className='meta';
-  const author=document.createElement('span');author.className='author';author.textContent=data.authorName||'Student';meta.append(author);
-  const text=document.createElement('div');text.className='text';text.textContent=data.text||'';
-  article.append(meta,text);
-  if(data.evidenceUrl){try{const u=new URL(data.evidenceUrl);if(['https:','http:'].includes(u.protocol)){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Evidence link';article.append(a)}}catch{}}
-  argumentSchools.render(meta,activeTrialId,data.id);
-  container.append(article);
-}
+const readingCourt=setupCourtReading({tabs:courtTabs,renderSchool:(...args)=>argumentSchools.render(...args)});
 function renderMine(){
  const panel=document.getElementById('my-submissions'),list=document.getElementById('my-submissions-list');
  if(!panel||!list)return;
@@ -511,15 +503,11 @@ function refreshSubmissionListeners(){
  // Public access depends only on the trial, not identity or role rendering.
  if(publishedTrial!==trial){
   publishedTrial=trial;const request=++publishedRevision;
-  if(stopPublished)stopPublished();stopPublished=null;argumentSchools.clear();
-  for(const side of ['prosecution','defense'])document.getElementById(side+'-feed').replaceChildren();
+  if(stopPublished)stopPublished();stopPublished=null;readingCourt.reset(trial);argumentSchools.clear();
   if(trial)stopPublished=onSnapshot(query(collection(db,'trials',trial,'submissions'),where('status','==','published')),snap=>{
    if(request!==publishedRevision||trial!==activeTrialId)return;
-   const feeds={prosecution:document.getElementById('prosecution-feed'),defense:document.getElementById('defense-feed')};
-   argumentSchools.clear();for(const feed of Object.values(feeds))feed.replaceChildren();
-   for(const post of chronologicalSubmissions(snap.docs,true))if(feeds[post.section])renderPost(feeds[post.section],post);
-   for(const feed of Object.values(feeds))if(!feed.children.length)feed.textContent='No approved submissions yet.';
-  },err=>{if(request!==publishedRevision||trial!==activeTrialId)return;for(const side of ['prosecution','defense'])document.getElementById(side+'-feed').textContent='Unable to load published arguments. Reload to retry.';});
+   readingCourt.update(snap.docs.map(doc=>({...doc.data(),id:doc.id})));
+  },err=>{if(request!==publishedRevision||trial!==activeTrialId)return;readingCourt.fail();});
  }
  const uid=auth.currentUser?.uid;
  const key=trial&&uid&&currentProfile?.active===true&&currentProfile?.accountType==='student'?JSON.stringify([trial,uid]):null;
