@@ -97,7 +97,7 @@ service cloud.firestore {
      && (!request.resource.data.get('votingClosed',false) || !request.resource.data.get('votingOpen',false));
    }
    function votingTransition() {
-    let before=resource.data.get('votingOpen',resource.data.status == 'verdict');
+    let before=resource.data.get('votingOpen',resource.data.get('status','') == 'verdict');
     let after=request.resource.data.get('votingOpen',request.resource.data.status == 'verdict');
     return !before || after || request.resource.data.get('votingClosed',false) || request.resource.data.status == 'closed';
    }
@@ -115,7 +115,7 @@ service cloud.firestore {
    allow create: if admin() && periodsValid() && request.resource.data.keys().hasOnly(['title','status','portraitUrl','charge','argumentsOpen','votingOpen','votingClosed']) && validPortrait() && validCharge() && request.resource.data.title is string && request.resource.data.status in ['trial','verdict','closed'];
    allow update: if admin() && forwardPhase() && periodsValid() && votingTransition()
      && (!resource.data.get('votingClosed',false) || request.resource.data.get('votingClosed',false))
-     && (!(resource.data.status == 'closed' || 'verdictSummary' in resource.data) || (!request.resource.data.get('argumentsOpen',false) && !request.resource.data.get('votingOpen',false))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','status','verdictSummary','portraitUrl','charge','argumentsOpen','votingOpen','votingClosed'])
+     && (!(resource.data.get('status','') == 'closed' || 'verdictSummary' in resource.data) || (!request.resource.data.get('argumentsOpen',false) && !request.resource.data.get('votingOpen',false))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','status','verdictSummary','portraitUrl','charge','argumentsOpen','votingOpen','votingClosed'])
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['charge']) || validCharge())
      && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['portraitUrl']) || validPortrait()) && request.resource.data.title is string && request.resource.data.status in ['trial','verdict','closed']
      && (!('verdictSummary' in resource.data) || request.resource.data.status == 'closed')

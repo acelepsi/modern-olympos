@@ -789,8 +789,8 @@ test('ambiguous legacy withdrawal stays private until an explicit administrator 
 // Independent periods: optional flags retain legacy defaults; closure seals jury edits.
 for(const argumentsOpen of [false,true])for(const votingOpen of [false,true])test(`independent periods enforce arguments=${argumentsOpen} voting=${votingOpen}`,async()=>{
  await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen,votingOpen}));
- const argument=setDoc(ref('prosecutor','trials/case-a/submissions/new-concurrent'),submission()),vote=setDoc(ref('juror','trials/case-a/votes/juror'),ballot());
- await (argumentsOpen?assertSucceeds(argument):assertFails(argument));await (votingOpen?assertSucceeds(vote):assertFails(vote));
+ await (argumentsOpen?assertSucceeds:assertFails)(setDoc(ref('prosecutor','trials/case-a/submissions/new-concurrent'),submission()));
+ await (votingOpen?assertSucceeds:assertFails)(setDoc(ref('juror','trials/case-a/votes/juror'),ballot()));
 });
 test('prosecution and defense can submit and revise while jury voting is open',async()=>{
  await updateDoc(ref(ADMIN,'trials/case-a'),{argumentsOpen:true,votingOpen:true});await assertSucceeds(setDoc(ref('prosecutor','trials/case-a/submissions/concurrent'),submission()));await assertSucceeds(setDoc(ref('defender','trials/case-a/submissions/concurrent-defense'),submission({authorUid:'defender',authorName:'Defender',section:'defense',status:'pending'})));await assertSucceeds(updateDoc(ref('prosecutor','trials/case-a/submissions/draft'),{text:'Revised during voting.',status:'pending'}));
