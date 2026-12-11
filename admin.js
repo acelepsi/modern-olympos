@@ -446,7 +446,7 @@ async function loadReasoningReview(){
 }
 $('load-reasoning').addEventListener('click',loadReasoningReview);
 
-setupEncyclopediaAdmin({auth,db,onAuthStateChanged,collection,doc,getDocFromServer,getDocsFromServer,setDoc,writeBatch,deleteDoc});
+setupEncyclopediaAdmin({auth,db,onAuthStateChanged,collection,doc,getDocFromServer,getDocsFromServer,setDoc,writeBatch,runTransaction,deleteDoc});
 
 const schoolManager=setupSchoolAdmin({auth,db,onAuthStateChanged,collection,doc,query,where,getDocFromServer,getDocsFromServer,setDoc,updateDoc,deleteDoc,runTransaction,revokeRosters});
 

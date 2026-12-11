@@ -859,3 +859,31 @@ test('a malformed discovery batch cannot publish its parent or create partial co
 test('unknown discovery sections, extra fields, orphan public reads and flat large fields fail closed',async()=>{
  await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy'),codexDocument()));await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy/discovery/privateProfile'),{value:{uid:'private'}}));await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy/discovery/symbols'),{value:codexFixture.full.symbols,studentUid:'private'}));await assertFails(getDocs(collection(db(null),'encyclopedia/missing/discovery')));
 });
+
+// Execute the real shared create-only import mechanism against the existing rules.
+const studioExample=JSON.parse(readFileSync(join(__dirname,'..','codex-import-athena.json'),'utf8')).characters[0];
+async function studioImport(uid,id,data=studioExample){const {saveCharacter}=await import('../encyclopedia-save.js');return saveCharacter({db:db(uid),doc,runTransaction},id,data,{createOnly:true});}
+test('studio complete Athena draft and six discovery documents are atomic and private until manual publication',async()=>{
+ await assertSucceeds(studioImport(ADMIN,'import-athena'));
+ assert.equal((await getDoc(ref(ADMIN,'encyclopedia/import-athena'))).data().status,'draft');
+ assert.equal((await getDocs(collection(db(ADMIN),'encyclopedia/import-athena/discovery'))).size,6);
+ for(const uid of [null,'observer','other-teacher']){await assertFails(getDoc(ref(uid,'encyclopedia/import-athena')));await assertFails(getDocs(collection(db(uid),'encyclopedia/import-athena/discovery')));}
+ await assertSucceeds(updateDoc(ref(ADMIN,'encyclopedia/import-athena'),{status:'published'}));
+ await assertSucceeds(getDoc(ref(null,'encyclopedia/import-athena')));await assertSucceeds(getDocs(collection(db(null),'encyclopedia/import-athena/discovery')));
+});
+for(const uid of [null,'prosecutor','juror','other-teacher','inactive'])test('studio imports cannot bypass designated administrator authorization: '+uid,async()=>{
+ await assertFails(studioImport(uid,'blocked-import'));
+ assert.equal((await getDoc(ref(ADMIN,'encyclopedia/blocked-import'))).exists(),false);
+ assert.equal((await getDocs(collection(db(ADMIN),'encyclopedia/blocked-import/discovery'))).size,0);
+});
+test('studio denied invalid discovery transaction leaves no partial character',async()=>{
+ await assertFails(studioImport(ADMIN,'invalid-import',{...studioExample,questions:[{question:'Bad index',options:['One','Two'],correctIndex:3,explanation:'Invalid'}]}));
+ assert.equal((await getDoc(ref(ADMIN,'encyclopedia/invalid-import'))).exists(),false);
+ assert.equal((await getDocs(collection(db(ADMIN),'encyclopedia/invalid-import/discovery'))).size,0);
+});
+test('studio matching retry reconciles without overwrite; existing published content is protected',async()=>{
+ await assertSucceeds(studioImport(ADMIN,'retry-import'));assert.equal(await studioImport(ADMIN,'retry-import'),'reconciled');
+ await assertSucceeds(updateDoc(ref(ADMIN,'encyclopedia/retry-import'),{status:'published'}));
+ await assert.rejects(studioImport(ADMIN,'retry-import'),/Nothing was overwritten/);
+ assert.equal((await getDoc(ref(ADMIN,'encyclopedia/retry-import'))).data().status,'published');
+});

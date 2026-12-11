@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    {
+      "name": "Athena",
+      "tradition": "Greek",
+      "introduction": "Athena is a Greek goddess linked with wisdom, skilled work and the protection of cities. Her stories ask how people should use knowledge and power. Different writers show different sides of her character.",
+      "biography": "In Hesiod’s Theogony, Zeus swallows Metis after learning that her children may challenge his power. Athena is later born from his head. This unusual birth connects her with Zeus and with wisdom. Other ancient works tell the story in different ways.\n\nAthena is especially linked with Athens. People honoured her as a protector of the city. Ancient myths were not one fixed book: poets, artists and local communities could present different accounts.",
+      "actions": "In Apollodorus’s account, Athena and Poseidon compete for Athens. Athena plants an olive tree. It becomes an important sign of her connection with the city.\n\nIn Homer’s Odyssey, Athena helps Odysseus and his family. In the Iliad, she also takes part in war. Her wisdom does not mean that she always avoids force.\n\nOvid, a later Roman poet writing in Latin, tells the story of Minerva and the weaver Arachne in Metamorphoses Book 6. Minerva is linked with Athena, but this Roman literary story should not be presented as the single original Greek version.",
+      "perspectives": "Greek poetry often presents Athena as a powerful helper, but she can also take sides and use force. Readers should ask who receives her help and who does not.\n\nOvid’s Roman account of Minerva and Arachne raises questions about art, authority and punishment. Modern readers may see a debate about power and freedom. That is an interpretation, not a quotation from an ancient source. Comparing authors helps us notice differences instead of treating all myths as one account.",
+      "portraitUrl": "",
+      "relatedTrialId": "",
+      "status": "draft",
+      "epithet": "Wisdom, craft and the city",
+      "classification": "Greek goddess",
+      "keywords": [
+        "Athens",
+        "Wisdom",
+        "Crafts",
+        "Power"
+      ],
+      "sources": "Hesiod, Theogony, lines 886–900 and 924–926: Metis, Zeus and Athena’s birth.\nHomer, Iliad, Book 5: Athena, Diomedes and warfare.\nHomer, Odyssey, Book 13: Athena and Odysseus.\nApollodorus, Bibliotheca, 3.14.1: the contest for Athens.\nOvid, Metamorphoses, Book 6: the later Roman literary account of Minerva and Arachne.\nEncyclopaedia Britannica, “Athena”: secondary overview of worship, attributes and traditions.\nRobin Hard, The Routledge Handbook of Greek Mythology: secondary reference for comparing Greek traditions.",
+      "quickFacts": [
+        {
+          "label": "Tradition",
+          "value": "Greek; distinguish later Roman literary accounts of Minerva."
+        },
+        {
+          "label": "City",
+          "value": "Athens, where she was honoured as a protector."
+        },
+        {
+          "label": "Linked with",
+          "value": "Wisdom, skilled work and city protection."
+        },
+        {
+          "label": "Reading method",
+          "value": "Compare named sources; myths have different versions."
+        }
+      ],
+      "symbols": [
+        {
+          "name": "Olive tree",
+          "explanation": "In the contest for Athens, the olive tree is Athena’s gift. It connects the goddess with the city and useful work.",
+          "imageUrl": "",
+          "source": "Apollodorus, Bibliotheca, 3.14.1."
+        },
+        {
+          "name": "Owl",
+          "explanation": "The owl is a familiar attribute of Athena in ancient art. An attribute helps viewers recognise a figure; it does not explain every story.",
+          "imageUrl": "",
+          "source": "Encyclopaedia Britannica, “Athena”."
+        },
+        {
+          "name": "Helmet and shield",
+          "explanation": "Armour shows Athena’s connection with war and protection. This side of her character appears beside wisdom and craft.",
+          "imageUrl": "",
+          "source": "Homer, Iliad, Book 5; Encyclopaedia Britannica, “Athena”."
+        }
+      ],
+      "timeline": [
+        {
+          "title": "A birth linked with Zeus",
+          "description": "Hesiod describes Metis and Zeus, then Athena’s birth from Zeus’s head. This is one named ancient account, not a historical date.",
+          "imageUrl": "",
+          "source": "Hesiod, Theogony, 886–900 and 924–926."
+        },
+        {
+          "title": "A contest for Athens",
+          "description": "Athena’s olive tree becomes a sign of her connection with the city in Apollodorus’s account.",
+          "imageUrl": "",
+          "source": "Apollodorus, Bibliotheca, 3.14.1."
+        },
+        {
+          "title": "Help for a returning hero",
+          "description": "In the Odyssey, Athena helps Odysseus. This narrative sequence is for reading; it is not a universal timeline of every myth.",
+          "imageUrl": "",
+          "source": "Homer, Odyssey, Book 13."
+        }
+      ],
+      "discoveryFacts": [
+        {
+          "teaser": "Why an olive tree?",
+          "fact": "The gift in the Athens contest is useful to people. Readers can ask why a city might value a useful gift as well as a display of power.",
+          "source": "Apollodorus, Bibliotheca, 3.14.1; the question is a modern classroom reflection."
+        },
+        {
+          "teaser": "Do all authors tell one story?",
+          "fact": "Homer’s Greek poems and Ovid’s later Latin poem belong to different literary settings. Name the author when comparing their accounts.",
+          "source": "Homer, Iliad and Odyssey; Ovid, Metamorphoses, Book 6."
+        }
+      ],
+      "misconceptions": [
+        {
+          "statement": "Athena always solves problems without force.",
+          "clarification": "The Iliad shows her taking part in warfare. Wisdom and peaceful behaviour are not the same thing in every account.",
+          "source": "Homer, Iliad, Book 5."
+        },
+        {
+          "statement": "Ovid’s Arachne story is the single original Greek version.",
+          "clarification": "Ovid was a Roman poet writing in Latin. His account names Minerva. It should be identified as a later Roman literary account, not treated as every Greek tradition.",
+          "source": "Ovid, Metamorphoses, Book 6."
+        }
+      ],
+      "questions": [
+        {
+          "question": "Which Greek work shows Athena helping Odysseus?",
+          "options": [
+            "Homer’s Odyssey",
+            "Ovid’s Metamorphoses",
+            "A modern classroom exercise"
+          ],
+          "correctIndex": 0,
+          "explanation": "Homer’s Odyssey is a Greek poem about Odysseus. Book 13 shows Athena helping him.",
+          "source": "Homer, Odyssey, Book 13."
+        },
+        {
+          "question": "What gift does Athena give in Apollodorus’s contest for Athens?",
+          "options": [
+            "An olive tree",
+            "A golden book",
+            "A weaving lesson"
+          ],
+          "correctIndex": 0,
+          "explanation": "Apollodorus connects Athena with an olive tree in the contest for the city.",
+          "source": "Apollodorus, Bibliotheca, 3.14.1."
+        },
+        {
+          "question": "What is a careful way to compare different myth versions?",
+          "options": [
+            "Hide differences",
+            "Name the sources and compare them",
+            "Invent a quotation that joins them"
+          ],
+          "correctIndex": 1,
+          "explanation": "Naming the author and work makes differences visible. It helps us avoid presenting one version as the only account.",
+          "source": "Compare Homer’s Greek poems with Ovid’s Latin Metamorphoses, Book 6."
+        }
+      ],
+      "dilemma": {
+        "scenario": "This is a modern classroom scenario inspired by the power questions in Ovid’s Minerva and Arachne story, not an ancient quotation. A young artist makes a picture that criticises a powerful leader. The leader calls it disrespectful and wants to punish the artist.",
+        "question": "How should the community respond to the artist and the leader?",
+        "positions": [
+          "Protect the artist’s right to criticise power.",
+          "Ask both sides to explain their choices in a fair public discussion.",
+          "Set clear rules about harmful speech, while protecting peaceful criticism."
+        ],
+        "reflection": "Who holds power? What evidence would help you decide? Explain how your response protects fairness, and consider a different view."
+      }
+    }
+  ]
+}
