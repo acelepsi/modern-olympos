@@ -1,3 +1,4 @@
+import {createJuryTracker} from './jury-tracker.js';
 import {duplicateArguments} from './court-reading.js';
 import {trialPeriods,juryParticipation} from './trial-periods.js';
 import {planRosterBulk,runRosterBulk,createRosterBulkConfirmation} from './roster-bulk.js';
@@ -32,6 +33,7 @@ let creatingStudent=false, studentRequest=0, provisionSequence=0;
 // Keep writes locked across trial reselection until the original operation settles.
 const pendingTrialSaves=new Set();
 const panels={roles:{request:0,ready:false,loading:false},review:{request:0,ready:false},votes:{request:0,ready:false}};
+const juryTracker=createJuryTracker({refresh:refreshVotes});
 const bulkConfirmation=createRosterBulkConfirmation();
 function applyRosterBulkState(){const enabled=adminAuthorized&&!!selectedTrialId&&panels.roles.ready;for(const id of ['approve-visible-roster','withdraw-visible-roster'])$(id).disabled=!enabled||rosterBulkActive;for(const id of ['role-school-filter','role-alias-search'])$(id).disabled=!enabled||rosterBulkActive;$('refresh-roles').disabled=rosterBulkActive||!adminAuthorized||!selectedTrialId||panels.roles.loading;for(const item of roleRows)item.lock()}
 async function bulkRoster(approve){
@@ -70,7 +72,7 @@ function startPanel(name){
  node.setAttribute('aria-busy',String(valid));
  if(name==='roles')$('refresh-roles').disabled=valid||!context.trialId;
  if(name==='review')$('refresh-submissions').disabled=valid||!context.trialId;
- if(name==='votes'){$('refresh-votes').disabled=valid||!context.trialId;$('publish-verdict').disabled=true}
+ if(name==='votes'){juryTracker.clear(valid?`Participation for ${trials.find(trial=>trial.id===context.trialId)?.title||context.trialId}. Refresh to see recent changes.`:'',valid,()=>currentPanel(context,'votes',request),context.trialId);$('refresh-votes').disabled=valid||!context.trialId;$('publish-verdict').disabled=true}
  if(name==='roles'){panels.roles.loading=valid;applyRosterBulkState()}
  return {context,request,valid};
 }
@@ -124,7 +126,7 @@ async function logout(){try{await signOut(auth)}catch(err){status('Sign-out fail
 $('logout').addEventListener('click',logout);$('switch-account').addEventListener('click',logout);
 onAuthStateChanged(auth,async user=>{
  const revision=++authRevision,uid=user?.uid;
- adminAuthorized=false;roleSchools=[];resetRoleFilters();applyRosterBulkState();$('role-school-filter').replaceChildren();selectedTrialId=null;selectionRevision++;students=[];trials=[];savingTrial=false;resetReasoningPanel();
+ adminAuthorized=false;juryTracker.clear();roleSchools=[];resetRoleFilters();applyRosterBulkState();$('role-school-filter').replaceChildren();selectedTrialId=null;selectionRevision++;students=[];trials=[];savingTrial=false;resetReasoningPanel();
  for(const name of Object.keys(panels)){panels[name].request++;panels[name].ready=false;panels[name].loading=false;panelNode(name).replaceChildren();panelNode(name).setAttribute('aria-busy','false')}
  studentRequest++;$('account-rows').replaceChildren();$('student-account-status').textContent='';
  for(const id of ['student-code','student-name','student-password'])$(id).value='';
@@ -280,8 +282,10 @@ async function refreshVotes(){
   if(!currentPanel(context,'votes',request))return false;
   requireServerSnapshot(votes);
   $('vote-count').textContent=`${votes.size} ballot(s) recorded for ${context.trialId}. Eligible jurors: ${participation.eligible.length}; valid ballots: ${participation.valid.length}; participation: ${participation.eligible.length?Math.round(participation.valid.length/participation.eligible.length*100):0}%. Individual reasons are private to the administrator.`;
-  finishPanel('votes',context,request,true);return true;
- }catch(err){if(currentPanel(context,'votes',request)){panelNode('votes').textContent=`Cannot read votes for ${context.trialId}: ${err.code||err.message}`;finishPanel('votes',context,request,false)}return false}
+  finishPanel('votes',context,request,true);
+  try{const schools=await getDocsFromServer(collection(db,'schools'));if(!currentPanel(context,'votes',request))return false;requireServerSnapshot(schools);juryTracker.update(participation,schools.docs.map(item=>({...item.data(),id:item.id})))}catch{if(currentPanel(context,'votes',request))juryTracker.fail()}
+  return true;
+ }catch(err){if(currentPanel(context,'votes',request)){juryTracker.fail();panelNode('votes').textContent=`Cannot read votes for ${context.trialId}: ${err.code||err.message}`;finishPanel('votes',context,request,false)}return false}
 }
 $('refresh-votes').addEventListener('click',refreshVotes);
 // Server reads fail closed instead of accepting an offline/local-pending view.
