@@ -301,147 +301,139 @@ service cloud.firestore {
    // and length together; missing optional row strings are stored as empty strings by
    // the editor. No reads, writers or legacy required fields change.
    function codexImage(v) {
-    let row = v; return row == '' || (row.size() <= 2000 && row.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5
-   })?([/?#][^\\s]*)?$')); }
+    let value = v; return value == '' || (value.size() <= 2000 && value.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$')); }
    function codexKeywords(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count >= 0 && count <= 10
-     && (count <= 0 || list[0].matches('^[\\s\\S]{1,40}$') && v[0].trim().size() > 0)
-     && (count <= 1 || v[1].matches('^[\\s\\S]{1,40}$') && v[1].trim().size() > 0)
-     && (count <= 2 || v[2].matches('^[\\s\\S]{1,40}$') && v[2].trim().size() > 0)
-     && (count <= 3 || v[3].matches('^[\\s\\S]{1,40}$') && v[3].trim().size() > 0)
-     && (count <= 4 || v[4].matches('^[\\s\\S]{1,40}$') && v[4].trim().size() > 0)
-     && (count <= 5 || v[5].matches('^[\\s\\S]{1,40}$') && v[5].trim().size() > 0)
-     && (count <= 6 || v[6].matches('^[\\s\\S]{1,40}$') && v[6].trim().size() > 0)
-     && (count <= 7 || v[7].matches('^[\\s\\S]{1,40}$') && v[7].trim().size() > 0)
-     && (count <= 8 || v[8].matches('^[\\s\\S]{1,40}$') && v[8].trim().size() > 0)
-     && (count <= 9 || v[9].matches('^[\\s\\S]{1,40}$') && v[9].trim().size() > 0)
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 0 && count <= 10
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,40}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,40}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,40}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,40}$') && value[3].trim().size() > 0)
+     && (count <= 4 || value[4].matches('^[\\s\\S]{1,40}$') && value[4].trim().size() > 0)
+     && (count <= 5 || value[5].matches('^[\\s\\S]{1,40}$') && value[5].trim().size() > 0)
+     && (count <= 6 || value[6].matches('^[\\s\\S]{1,40}$') && value[6].trim().size() > 0)
+     && (count <= 7 || value[7].matches('^[\\s\\S]{1,40}$') && value[7].trim().size() > 0)
+     && (count <= 8 || value[8].matches('^[\\s\\S]{1,40}$') && value[8].trim().size() > 0)
+     && (count <= 9 || value[9].matches('^[\\s\\S]{1,40}$') && value[9].trim().size() > 0)
    ; }
    function codexOptions(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count >= 2 && count <= 4
-     && (count <= 0 || list[0].matches('^[\\s\\S]{1,180}$') && v[0].trim().size() > 0)
-     && (count <= 1 || v[1].matches('^[\\s\\S]{1,180}$') && v[1].trim().size() > 0)
-     && (count <= 2 || v[2].matches('^[\\s\\S]{1,180}$') && v[2].trim().size() > 0)
-     && (count <= 3 || v[3].matches('^[\\s\\S]{1,180}$') && v[3].trim().size() > 0)
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 2 && count <= 4
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,180}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,180}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,180}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,180}$') && value[3].trim().size() > 0)
    ; }
    function codexPositions(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count >= 2 && count <= 4
-     && (count <= 0 || list[0].matches('^[\\s\\S]{1,220}$') && v[0].trim().size() > 0)
-     && (count <= 1 || v[1].matches('^[\\s\\S]{1,220}$') && v[1].trim().size() > 0)
-     && (count <= 2 || v[2].matches('^[\\s\\S]{1,220}$') && v[2].trim().size() > 0)
-     && (count <= 3 || v[3].matches('^[\\s\\S]{1,220}$') && v[3].trim().size() > 0)
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 2 && count <= 4
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,220}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,220}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,220}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,220}$') && value[3].trim().size() > 0)
    ; }
    function codexQuickFactsRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['label', 'value'])
-     && row.label.matches('^[\\s\\S]{1,60
-   }$') && v.label.trim().size() > 0
-     && v.value.matches('^[\\s\\S]{1,180}$') && v.value.trim().size() > 0
+    let value = v; return value is map && value.keys().hasOnly(['label', 'value'])
+     && value.label.matches('^[\\s\\S]{1,60}$') && value.label.trim().size() > 0
+     && value.value.matches('^[\\s\\S]{1,180}$') && value.value.trim().size() > 0
    ; }
    function codexQuickFacts(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 6
-     && (count > 0 ? codexQuickFactsRow(list[0]) : true)
-     && (count > 1 ? codexQuickFactsRow(list[1]) : true)
-     && (count > 2 ? codexQuickFactsRow(list[2]) : true)
-     && (count > 3 ? codexQuickFactsRow(list[3]) : true)
-     && (count > 4 ? codexQuickFactsRow(list[4]) : true)
-     && (count > 5 ? codexQuickFactsRow(list[5]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 6
+     && (count > 0 ? codexQuickFactsRow(value[0]) : true)
+     && (count > 1 ? codexQuickFactsRow(value[1]) : true)
+     && (count > 2 ? codexQuickFactsRow(value[2]) : true)
+     && (count > 3 ? codexQuickFactsRow(value[3]) : true)
+     && (count > 4 ? codexQuickFactsRow(value[4]) : true)
+     && (count > 5 ? codexQuickFactsRow(value[5]) : true)
    ; }
    function codexSymbolsRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['name', 'explanation', 'imageUrl', 'source'])
-     && row.name.matches('^[\\s\\S]{1,80
-   }$') && v.name.trim().size() > 0
-     && v.explanation.matches('^[\\s\\S]{1,700}$') && v.explanation.trim().size() > 0
-     && codexImage(v.get('imageUrl',''))
-     && v.get('source','').matches('^[\\s\\S]{0,300}$')
+    let value = v; return value is map && value.keys().hasOnly(['name', 'explanation', 'imageUrl', 'source'])
+     && value.name.matches('^[\\s\\S]{1,80}$') && value.name.trim().size() > 0
+     && value.explanation.matches('^[\\s\\S]{1,700}$') && value.explanation.trim().size() > 0
+     && codexImage(value.get('imageUrl',''))
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
    function codexSymbols(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 4
-     && (count > 0 ? codexSymbolsRow(list[0]) : true)
-     && (count > 1 ? codexSymbolsRow(list[1]) : true)
-     && (count > 2 ? codexSymbolsRow(list[2]) : true)
-     && (count > 3 ? codexSymbolsRow(list[3]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexSymbolsRow(value[0]) : true)
+     && (count > 1 ? codexSymbolsRow(value[1]) : true)
+     && (count > 2 ? codexSymbolsRow(value[2]) : true)
+     && (count > 3 ? codexSymbolsRow(value[3]) : true)
    ; }
    function codexTimelineRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['title', 'description', 'imageUrl', 'source'])
-     && row.title.matches('^[\\s\\S]{1,100
-   }$') && v.title.trim().size() > 0
-     && v.description.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && v.description.trim().size() > 0
-     && codexImage(v.get('imageUrl',''))
-     && v.get('source','').matches('^[\\s\\S]{0,300}$')
+    let value = v; return value is map && value.keys().hasOnly(['title', 'description', 'imageUrl', 'source'])
+     && value.title.matches('^[\\s\\S]{1,100}$') && value.title.trim().size() > 0
+     && value.description.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && value.description.trim().size() > 0
+     && codexImage(value.get('imageUrl',''))
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
    function codexTimeline(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 6
-     && (count > 0 ? codexTimelineRow(list[0]) : true)
-     && (count > 1 ? codexTimelineRow(list[1]) : true)
-     && (count > 2 ? codexTimelineRow(list[2]) : true)
-     && (count > 3 ? codexTimelineRow(list[3]) : true)
-     && (count > 4 ? codexTimelineRow(list[4]) : true)
-     && (count > 5 ? codexTimelineRow(list[5]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 6
+     && (count > 0 ? codexTimelineRow(value[0]) : true)
+     && (count > 1 ? codexTimelineRow(value[1]) : true)
+     && (count > 2 ? codexTimelineRow(value[2]) : true)
+     && (count > 3 ? codexTimelineRow(value[3]) : true)
+     && (count > 4 ? codexTimelineRow(value[4]) : true)
+     && (count > 5 ? codexTimelineRow(value[5]) : true)
    ; }
    function codexDiscoveryFactsRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['teaser', 'fact', 'source'])
-     && row.get('teaser','').matches('^[\\s\\S]{0,180
-   }$')
-     && v.fact.matches('^[\\s\\S]{1,700}$') && v.fact.trim().size() > 0
-     && v.get('source','').matches('^[\\s\\S]{0,300}$')
+    let value = v; return value is map && value.keys().hasOnly(['teaser', 'fact', 'source'])
+     && value.get('teaser','').matches('^[\\s\\S]{0,180}$')
+     && value.fact.matches('^[\\s\\S]{1,700}$') && value.fact.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
    function codexDiscoveryFacts(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 4
-     && (count > 0 ? codexDiscoveryFactsRow(list[0]) : true)
-     && (count > 1 ? codexDiscoveryFactsRow(list[1]) : true)
-     && (count > 2 ? codexDiscoveryFactsRow(list[2]) : true)
-     && (count > 3 ? codexDiscoveryFactsRow(list[3]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexDiscoveryFactsRow(value[0]) : true)
+     && (count > 1 ? codexDiscoveryFactsRow(value[1]) : true)
+     && (count > 2 ? codexDiscoveryFactsRow(value[2]) : true)
+     && (count > 3 ? codexDiscoveryFactsRow(value[3]) : true)
    ; }
    function codexMisconceptionsRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['statement', 'clarification', 'source'])
-     && row.statement.matches('^[\\s\\S]{1,220
-   }$') && v.statement.trim().size() > 0
-     && v.clarification.matches('^[\\s\\S]{1,1000}$') && v.clarification.trim().size() > 0
-     && v.get('source','').matches('^[\\s\\S]{0,300}$')
+    let value = v; return value is map && value.keys().hasOnly(['statement', 'clarification', 'source'])
+     && value.statement.matches('^[\\s\\S]{1,220}$') && value.statement.trim().size() > 0
+     && value.clarification.matches('^[\\s\\S]{1,1000}$') && value.clarification.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
    function codexMisconceptions(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 4
-     && (count > 0 ? codexMisconceptionsRow(list[0]) : true)
-     && (count > 1 ? codexMisconceptionsRow(list[1]) : true)
-     && (count > 2 ? codexMisconceptionsRow(list[2]) : true)
-     && (count > 3 ? codexMisconceptionsRow(list[3]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexMisconceptionsRow(value[0]) : true)
+     && (count > 1 ? codexMisconceptionsRow(value[1]) : true)
+     && (count > 2 ? codexMisconceptionsRow(value[2]) : true)
+     && (count > 3 ? codexMisconceptionsRow(value[3]) : true)
    ; }
    function codexQuestionsRow(v) {
-    let row = v; return row is map && row.keys().hasOnly(['question', 'options', 'correctIndex', 'explanation', 'source'])
-     && row.question.matches('^[\\s\\S]{1,220
-   }$') && v.question.trim().size() > 0
-     && codexOptions(v.options)
-     && v.correctIndex is int && v.correctIndex >= 0 && v.correctIndex < v.options.size()
-     && v.explanation.matches('^[\\s\\S]{1,700}$') && v.explanation.trim().size() > 0
-     && v.get('source','').matches('^[\\s\\S]{0,300}$')
+    let value = v; return value is map && value.keys().hasOnly(['question', 'options', 'correctIndex', 'explanation', 'source'])
+     && value.question.matches('^[\\s\\S]{1,220}$') && value.question.trim().size() > 0
+     && codexOptions(value.options)
+     && value.correctIndex is int && value.correctIndex >= 0 && value.correctIndex < value.options.size()
+     && value.explanation.matches('^[\\s\\S]{1,700}$') && value.explanation.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
    function codexQuestions(v) {
-    let list = v;
-    let count = list.size();
-    return list is list && count <= 4
-     && (count > 0 ? codexQuestionsRow(list[0]) : true)
-     && (count > 1 ? codexQuestionsRow(list[1]) : true)
-     && (count > 2 ? codexQuestionsRow(list[2]) : true)
-     && (count > 3 ? codexQuestionsRow(list[3]) : true)
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexQuestionsRow(value[0]) : true)
+     && (count > 1 ? codexQuestionsRow(value[1]) : true)
+     && (count > 2 ? codexQuestionsRow(value[2]) : true)
+     && (count > 3 ? codexQuestionsRow(value[3]) : true)
    ; }
    function codexDilemma(v) {
-    let row = v; return row is map && row.keys().hasOnly(['scenario','question','positions','reflection']) && row.scenario.matches('^[\\s\\S]{0,600
-   }[\\s\\S]{0,600}$') && v.scenario.trim().size() > 0 && v.question.matches('^[\\s\\S]{1,250}$') && v.question.trim().size() > 0 && codexPositions(v.positions) && v.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
+    let value = v; return value is map && value.keys().hasOnly(['scenario','question','positions','reflection']) && value.scenario.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && value.scenario.trim().size() > 0 && value.question.matches('^[\\s\\S]{1,250}$') && value.question.trim().size() > 0 && codexPositions(value.positions) && value.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
    function validCodex() {
     let d = request.resource.data;
     return (!('epithet' in d) || d.epithet.matches('^[\\s\\S]{0,120}$')) && (!('classification' in d) || d.classification.matches('^[\\s\\S]{0,80}$')) && (!('keywords' in d) || codexKeywords(d.keywords))
