@@ -43,7 +43,7 @@ export function setupEncyclopediaAdmin(api){
   }catch(error){if(same(c))message('Save not confirmed: '+(error.code||error.message)+'. Reload entries to verify before retrying.')}
   finally{pending.delete(c.id);if(current(c))controls()}
  });
- $('entry-preview-button')?.addEventListener('click',()=>{if(!authorized)return;try{const data=validateEntry({...Object.fromEntries(fields.map(key=>[key,$('entry-'+key).value])),...structured.read(),status:'draft'});structured.preview(data);message('Private preview. Nothing has been published.')}catch(error){message(error.message)}});
+ $('entry-preview-button')?.addEventListener('click',()=>{if(!authorized)return;try{const data=validateEntry({...Object.fromEntries(fields.map(key=>[key,$('entry-'+key).value])),...structured.read(),status:'draft'});structured.preview(data);message('Private preview. Nothing has been published.')}catch(error){structured.clearPreview();message(error.message)}});
  $('entry-delete').addEventListener('click',async()=>{
   if(!authorized||!selected||pending.has(selected))return;const c=context();
   if(!confirm('Permanently delete this encyclopedia entry? This cannot be undone. Cancel and set Draft instead to unpublish without deleting.')||!same(c))return;

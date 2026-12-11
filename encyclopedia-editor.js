@@ -2,7 +2,7 @@ import {IDENTITY_FIELDS,COLLECTIONS,DILEMMA_FIELDS} from './encyclopedia-structu
 import {renderCodexProfile} from './encyclopedia-view.js';
 const make=(tag,text='')=>{const node=document.createElement(tag);node.textContent=text;return node};
 export function setupStructuredEditor(){
- const root=document.getElementById('entry-structured');if(!root)return {fill(){},read(){return {}}};
+ const root=document.getElementById('entry-structured');if(!root)return {fill(){},read(){return {}},clearPreview(){}};
  const groups=new Map(),identity={};
  function input(label,max,multiline=true){const host=make('label',label),field=make(multiline?'textarea':'input');if(multiline)field.rows=3;else field.type='text';field.maxLength=max;host.append(field);return {host,field}}
  for(const [key,[label,max]]of Object.entries(IDENTITY_FIELDS)){const field=input(label+' (optional)',max,false);identity[key]=field.field;document.getElementById('entry-basic-identity').append(field.host)}
@@ -26,6 +26,7 @@ export function setupStructuredEditor(){
  return {
   fill(entry={}){for(const [key,field]of Object.entries(identity))field.value=Array.isArray(entry[key])?entry[key].join('\n'):entry[key]||'';for(const [key,state]of groups){state.items=JSON.parse(JSON.stringify(entry[key]||[]));state.render();state.group.open=false}enabled.checked=!!entry.dilemma;for(const [key,field]of Object.entries(dilemmaFields))field.value=Array.isArray(entry.dilemma?.[key])?entry.dilemma[key].join('\n'):entry.dilemma?.[key]||'';dilemma.open=false;preview.replaceChildren();preview.hidden=true},
   read(){const data={};for(const [key,field]of Object.entries(identity))if(field.value.trim())data[key]=key==='keywords'?field.value.split('\n').map(s=>s.trim()).filter(Boolean):field.value;for(const [key,state]of groups)if(state.items.length)data[key]=state.items;if(enabled.checked)data.dilemma=Object.fromEntries(Object.entries(dilemmaFields).map(([key,field])=>[key,key==='positions'?field.value.split('\n').map(s=>s.trim()).filter(Boolean):field.value]));return data},
+  clearPreview(){preview.replaceChildren();preview.hidden=true},
   preview(data){preview.hidden=false;const label=make('p','Private preview — not published. Changes are saved only with Save entry.');const host=make('article');host.className='encyclopedia-detail';preview.replaceChildren(label,host);renderCodexProfile(host,data,null,{idPrefix:'entry-preview'});preview.scrollIntoView({block:'start'})}
  };
 }

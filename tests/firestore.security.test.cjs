@@ -848,3 +848,15 @@ for(const extra of [{epithet:1},{epithet:'x'.repeat(121)},{classification:null},
 test('maximum populated codex collections fit the rule expression budget together',async()=>{
  const data=codexDocument({keywords:Array.from({length:10},(_,i)=>'keyword '+i),status:'published',dilemma:{...codexFixture.full.dilemma,positions:['One','Two','Three','Four']}});for(const [key,max]of Object.entries(structureLimits))data[key]=Array.from({length:max},(_,i)=>Object.fromEntries(Object.entries(codexFixture.full[key][0]).map(([field,value])=>[field,field==='imageUrl'?'https://images.example/unique-'+key+'-'+i+'.svg':field==='options'?['One '+i,'Two '+i,'Three '+i,'Four '+i]:typeof value==='string'?value+' '+i:value])));await assertSucceeds(setDoc(ref(ADMIN,'encyclopedia/full-limits'),data));
 });
+
+// Temporary local-emulator diagnostics for the Rules expression budget; never deployed.
+test('diagnose codex evaluation costs with synthetic isolated rule variants',async()=>{
+ const fields=['keywords','quickFacts','symbols','timeline','discoveryFacts','misconceptions','questions','dilemma'];
+ const start=rules.indexOf('   function validCodex(d)'),end=rules.indexOf('   function validEntry()',start);
+ for(const field of fields){
+  const functionName=field==='keywords'?'codexKeywords':field==='dilemma'?'codexDilemma':'codex'+field[0].toUpperCase()+field.slice(1);
+  const variant=rules.slice(0,start)+`   function validCodex(d) { return !('${field}' in d) || ${functionName}(d.${field}); }\n`+rules.slice(end);
+  const scratch=await initializeTestEnvironment({projectId:'demo-codex-cost-'+field.toLowerCase(),firestore:{host:'127.0.0.1',port:8080,rules:variant}});
+  try{await scratch.withSecurityRulesDisabled(async context=>{await setDoc(doc(context.firestore(),'students',ADMIN),{accountType:'teacher',active:true})});const client=scratch.authenticatedContext(ADMIN).firestore();for(const count of [1,4,6]){const data=codexDocument();if(Array.isArray(data[field]))data[field]=Array(count).fill(data[field][0]);try{await setDoc(doc(client,'encyclopedia','synthetic'),data);console.log('CODEX COST',field,count,'ACCEPTED')}catch(error){console.log('CODEX COST',field,count,String(error.message).slice(0,350))}}}finally{await scratch.cleanup()}
+ }
+});
