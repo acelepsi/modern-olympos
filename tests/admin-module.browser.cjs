@@ -45,6 +45,7 @@ export async function updateDoc(ref,data){await setDoc(ref,{...records.get(ref.p
 export async function deleteDoc(ref){window.syntheticDeletes.push(ref.path);records.delete(ref.path)}
 const listeners=new Set();window.syntheticRefreshSnapshots=async()=>{for(const listener of [...listeners])await listener()};
 export function onSnapshot(ref,options,next,error){const callback=typeof options==='function'?options:next;let live=true;const notify=async()=>{const value=ref.id?snapshot(ref):await getDocs(ref);if(live)callback(value)};listeners.add(notify);queueMicrotask(notify);return()=>{live=false;listeners.delete(notify)}}
+export function writeBatch(){const ops=[];return {set:(ref,data)=>ops.push({ref,data}),delete:ref=>ops.push({ref,remove:true}),commit:async()=>{for(const op of ops){if(op.remove)await deleteDoc(op.ref);else await setDoc(op.ref,op.data)}}}}
 export async function runTransaction(_,callback){const ops=[];const result=await callback({get:getDoc,set:(ref,data)=>ops.push({kind:'set',ref,data}),update:(ref,data)=>ops.push({kind:'update',ref,data}),delete:ref=>ops.push({kind:'delete',ref})});if(window.syntheticTxHook)await window.syntheticTxHook(ops);for(const op of ops){if(op.kind==='delete')await deleteDoc(op.ref);else if(op.kind==='update')await updateDoc(op.ref,op.data);else await setDoc(op.ref,op.data)}return result}
 export class Timestamp{constructor(value=0){this.value=value}toMillis(){return this.value}}
 export function serverTimestamp(){return new Timestamp(Date.now())}

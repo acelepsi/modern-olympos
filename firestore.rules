@@ -296,28 +296,191 @@ service cloud.firestore {
   }
 
   match /encyclopedia/{characterId} {
-   function validEntry() { return characterId.matches('^[A-Za-z0-9_-]{1,80}$')
-     && request.resource.data.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
-     && request.resource.data.keys().hasAll(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
-     && request.resource.data.name is string && request.resource.data.name.trim().size() > 0 && request.resource.data.name.size() <= 100
-     && request.resource.data.tradition is string && request.resource.data.tradition.trim().size() > 0 && request.resource.data.tradition.size() <= 80
-     && request.resource.data.introduction is string && request.resource.data.introduction.trim().size() > 0 && request.resource.data.introduction.size() <= 500
-     && request.resource.data.biography is string && request.resource.data.biography.size() <= 8000
-     && request.resource.data.actions is string && request.resource.data.actions.size() <= 8000
-     && request.resource.data.perspectives is string && request.resource.data.perspectives.size() <= 8000
-     && request.resource.data.sources is string && request.resource.data.sources.size() <= 4000
-     && request.resource.data.portraitUrl is string && request.resource.data.portraitUrl.size() <= 2000
-     && (request.resource.data.portraitUrl == '' || request.resource.data.portraitUrl.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$'))
-     && request.resource.data.relatedTrialId is string && request.resource.data.relatedTrialId.size() <= 80
-     && (request.resource.data.relatedTrialId == '' ||
-       (request.resource.data.relatedTrialId.matches('^[a-z0-9-]{1,80}$') && exists(/databases/$(database)/documents/trials/$(request.resource.data.relatedTrialId))))
-     && request.resource.data.status in ['draft','published']
-     && (request.resource.data.status == 'draft' ||
-       (request.resource.data.biography.trim().size() > 0 && request.resource.data.actions.trim().size() > 0 &&
-        request.resource.data.perspectives.trim().size() > 0 && request.resource.data.sources.trim().size() > 0)); }
+   // Optional discovery validation is bounded and deliberately avoids per-field helper
+   // calls: Firestore allows only 1000 evaluated expressions. Regexes check text type
+   // and length together; missing optional row strings are stored as empty strings by
+   // the editor. No reads, writers or legacy required fields change.
+   function codexImage(v) {
+    let value = v; return value == '' || (value.size() <= 2000 && value.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$')); }
+   function codexKeywords(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 0 && count <= 10
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,40}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,40}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,40}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,40}$') && value[3].trim().size() > 0)
+     && (count <= 4 || value[4].matches('^[\\s\\S]{1,40}$') && value[4].trim().size() > 0)
+     && (count <= 5 || value[5].matches('^[\\s\\S]{1,40}$') && value[5].trim().size() > 0)
+     && (count <= 6 || value[6].matches('^[\\s\\S]{1,40}$') && value[6].trim().size() > 0)
+     && (count <= 7 || value[7].matches('^[\\s\\S]{1,40}$') && value[7].trim().size() > 0)
+     && (count <= 8 || value[8].matches('^[\\s\\S]{1,40}$') && value[8].trim().size() > 0)
+     && (count <= 9 || value[9].matches('^[\\s\\S]{1,40}$') && value[9].trim().size() > 0)
+   ; }
+   function codexOptions(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 2 && count <= 4
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,180}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,180}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,180}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,180}$') && value[3].trim().size() > 0)
+   ; }
+   function codexPositions(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count >= 2 && count <= 4
+     && (count <= 0 || value[0].matches('^[\\s\\S]{1,220}$') && value[0].trim().size() > 0)
+     && (count <= 1 || value[1].matches('^[\\s\\S]{1,220}$') && value[1].trim().size() > 0)
+     && (count <= 2 || value[2].matches('^[\\s\\S]{1,220}$') && value[2].trim().size() > 0)
+     && (count <= 3 || value[3].matches('^[\\s\\S]{1,220}$') && value[3].trim().size() > 0)
+   ; }
+   function codexQuickFactsRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['label', 'value'])
+     && value.label.matches('^[\\s\\S]{1,60}$') && value.label.trim().size() > 0
+     && value.value.matches('^[\\s\\S]{1,180}$') && value.value.trim().size() > 0
+   ; }
+   function codexQuickFacts(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 6
+     && (count > 0 ? codexQuickFactsRow(value[0]) : true)
+     && (count > 1 ? codexQuickFactsRow(value[1]) : true)
+     && (count > 2 ? codexQuickFactsRow(value[2]) : true)
+     && (count > 3 ? codexQuickFactsRow(value[3]) : true)
+     && (count > 4 ? codexQuickFactsRow(value[4]) : true)
+     && (count > 5 ? codexQuickFactsRow(value[5]) : true)
+   ; }
+   function codexSymbolsRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['name', 'explanation', 'imageUrl', 'source'])
+     && value.name.matches('^[\\s\\S]{1,80}$') && value.name.trim().size() > 0
+     && value.explanation.matches('^[\\s\\S]{1,700}$') && value.explanation.trim().size() > 0
+     && codexImage(value.get('imageUrl',''))
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
+   ; }
+   function codexSymbols(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexSymbolsRow(value[0]) : true)
+     && (count > 1 ? codexSymbolsRow(value[1]) : true)
+     && (count > 2 ? codexSymbolsRow(value[2]) : true)
+     && (count > 3 ? codexSymbolsRow(value[3]) : true)
+   ; }
+   function codexTimelineRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['title', 'description', 'imageUrl', 'source'])
+     && value.title.matches('^[\\s\\S]{1,100}$') && value.title.trim().size() > 0
+     && value.description.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && value.description.trim().size() > 0
+     && codexImage(value.get('imageUrl',''))
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
+   ; }
+   function codexTimeline(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 6
+     && (count > 0 ? codexTimelineRow(value[0]) : true)
+     && (count > 1 ? codexTimelineRow(value[1]) : true)
+     && (count > 2 ? codexTimelineRow(value[2]) : true)
+     && (count > 3 ? codexTimelineRow(value[3]) : true)
+     && (count > 4 ? codexTimelineRow(value[4]) : true)
+     && (count > 5 ? codexTimelineRow(value[5]) : true)
+   ; }
+   function codexDiscoveryFactsRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['teaser', 'fact', 'source'])
+     && value.get('teaser','').matches('^[\\s\\S]{0,180}$')
+     && value.fact.matches('^[\\s\\S]{1,700}$') && value.fact.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
+   ; }
+   function codexDiscoveryFacts(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexDiscoveryFactsRow(value[0]) : true)
+     && (count > 1 ? codexDiscoveryFactsRow(value[1]) : true)
+     && (count > 2 ? codexDiscoveryFactsRow(value[2]) : true)
+     && (count > 3 ? codexDiscoveryFactsRow(value[3]) : true)
+   ; }
+   function codexMisconceptionsRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['statement', 'clarification', 'source'])
+     && value.statement.matches('^[\\s\\S]{1,220}$') && value.statement.trim().size() > 0
+     && value.clarification.matches('^[\\s\\S]{1,1000}$') && value.clarification.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
+   ; }
+   function codexMisconceptions(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexMisconceptionsRow(value[0]) : true)
+     && (count > 1 ? codexMisconceptionsRow(value[1]) : true)
+     && (count > 2 ? codexMisconceptionsRow(value[2]) : true)
+     && (count > 3 ? codexMisconceptionsRow(value[3]) : true)
+   ; }
+   function codexQuestionsRow(v) {
+    let value = v; return value is map && value.keys().hasOnly(['question', 'options', 'correctIndex', 'explanation', 'source'])
+     && value.question.matches('^[\\s\\S]{1,220}$') && value.question.trim().size() > 0
+     && codexOptions(value.options)
+     && value.correctIndex is int && value.correctIndex >= 0 && value.correctIndex < value.options.size()
+     && value.explanation.matches('^[\\s\\S]{1,700}$') && value.explanation.trim().size() > 0
+     && value.get('source','').matches('^[\\s\\S]{0,300}$')
+   ; }
+   function codexQuestions(v) {
+    let value = v;
+    let count = value.size();
+    return value is list && count <= 4
+     && (count > 0 ? codexQuestionsRow(value[0]) : true)
+     && (count > 1 ? codexQuestionsRow(value[1]) : true)
+     && (count > 2 ? codexQuestionsRow(value[2]) : true)
+     && (count > 3 ? codexQuestionsRow(value[3]) : true)
+   ; }
+   function codexDilemma(v) {
+    let value = v; return value is map && value.keys().hasOnly(['scenario','question','positions','reflection']) && value.scenario.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && value.scenario.trim().size() > 0 && value.question.matches('^[\\s\\S]{1,250}$') && value.question.trim().size() > 0 && codexPositions(value.positions) && value.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
+   function validCodex() {
+    let d = request.resource.data;
+    return (!('epithet' in d) || d.epithet.matches('^[\\s\\S]{0,120}$'))
+     && (!('classification' in d) || d.classification.matches('^[\\s\\S]{0,80}$'))
+     && (!('keywords' in d) || codexKeywords(d.keywords))
+     && (!('quickFacts' in d) || codexQuickFacts(d.quickFacts)); }
+   function validEntry() {
+    let d = request.resource.data;
+    return characterId.matches('^[A-Za-z0-9_-]{1,80}$')
+     && d.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status','epithet','classification','keywords','quickFacts'])
+     && validCodex()
+     && d.keys().hasAll(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
+     && d.name is string && d.name.trim().size() > 0 && d.name.size() <= 100
+     && d.tradition is string && d.tradition.trim().size() > 0 && d.tradition.size() <= 80
+     && d.introduction is string && d.introduction.trim().size() > 0 && d.introduction.size() <= 500
+     && d.biography is string && d.biography.size() <= 8000
+     && d.actions is string && d.actions.size() <= 8000
+     && d.perspectives is string && d.perspectives.size() <= 8000
+     && d.sources is string && d.sources.size() <= 4000
+     && d.portraitUrl is string && d.portraitUrl.size() <= 2000
+     && (d.portraitUrl == '' || d.portraitUrl.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$'))
+     && d.relatedTrialId is string && d.relatedTrialId.size() <= 80
+     && (d.relatedTrialId == '' ||
+       (d.relatedTrialId.matches('^[a-z0-9-]{1,80}$') && exists(/databases/$(database)/documents/trials/$(d.relatedTrialId))))
+     && d.status in ['draft','published']
+     && (d.status == 'draft' ||
+       (d.biography.trim().size() > 0 && d.actions.trim().size() > 0 &&
+        d.perspectives.trim().size() > 0 && d.sources.trim().size() > 0)); }
    allow get, list: if admin() || resource.data.status == 'published';
    allow create, update: if admin() && validEntry();
    allow delete: if admin();
+   // Public discovery belongs only to a published character; drafts stay administrator-only.
+   match /discovery/{section} {
+    function validDiscovery() {
+     let data = request.resource.data;
+     return data.keys().hasOnly(['value']) && data.keys().hasAll(['value']) &&
+      (section == 'symbols' ? codexSymbols(data.value) :
+       section == 'timeline' ? codexTimeline(data.value) :
+       section == 'discoveryFacts' ? codexDiscoveryFacts(data.value) :
+       section == 'misconceptions' ? codexMisconceptions(data.value) :
+       section == 'questions' ? codexQuestions(data.value) :
+       section == 'dilemma' ? codexDilemma(data.value) : false);
+    }
+    allow get, list: if admin() || get(/databases/$(database)/documents/encyclopedia/$(characterId)).data.status == 'published';
+    allow create, update: if admin() && validDiscovery();
+    allow delete: if admin();
+   }
   }
   match /arguments/{id} { allow read: if true; allow write: if false; }
   match /verdicts/{id} { allow read, write: if false; }

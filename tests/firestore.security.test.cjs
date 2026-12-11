@@ -820,3 +820,42 @@ test('ballot racing closure either commits before closure or is rejected; no lat
 });
 
 test('closing an open jury period requires its permanent seal even through direct administrator writes',async()=>{await updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true});await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false}));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false,votingClosed:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingClosed:false,votingOpen:true}));});
+
+// Optional discovery is validated per group, saved atomically with the parent.
+const codexFixture=require('./fixtures/codex-structured.cjs');
+const discoveryFields=['symbols','timeline','discoveryFacts','misconceptions','questions','dilemma'];
+const codexDocument=extra=>encyclopediaEntry({...codexFixture.full,...extra});
+function putCodex(uid,id,data){const parent={...data},batch=writeBatch(db(uid));for(const key of discoveryFields){if(key in parent){batch.set(ref(uid,`encyclopedia/${id}/discovery/${key}`),{value:parent[key]});delete parent[key]}}batch.set(ref(uid,'encyclopedia/'+id),parent);return batch.commit()}
+test('structured codex atomic save, published-only child reads and legacy compatibility',async()=>{
+ await assertSucceeds(putCodex(ADMIN,'enriched',codexDocument()));await assertFails(getDoc(ref(null,'encyclopedia/enriched')));await assertFails(getDocs(collection(db(null),'encyclopedia/enriched/discovery')));
+ await assertSucceeds(updateDoc(ref(ADMIN,'encyclopedia/enriched'),{status:'published'}));await assertSucceeds(getDoc(ref(null,'encyclopedia/enriched')));assert.equal((await assertSucceeds(getDocs(collection(db(null),'encyclopedia/enriched/discovery')))).size,6);
+ await assertSucceeds(updateDoc(ref(ADMIN,'encyclopedia/enriched'),{status:'draft'}));await assertFails(getDoc(ref(null,'encyclopedia/enriched/discovery/questions')));
+ await assertSucceeds(setDoc(ref(ADMIN,'encyclopedia/legacy'),encyclopediaEntry()));await assertSucceeds(putCodex(ADMIN,'legacy',codexDocument({name:'Updated legacy'})));
+});
+for(const uid of [null,'prosecutor','defender','juror','observer','other-teacher'])test('structured codex remains administrator-only: '+uid,async()=>{
+ await assertFails(putCodex(uid,'enriched',codexDocument({status:'published'})));await assertFails(setDoc(ref(uid,'encyclopedia/enriched/discovery/symbols'),{value:codexFixture.full.symbols}));
+});
+const structureLimits={quickFacts:6,symbols:4,timeline:6,discoveryFacts:4,misconceptions:4,questions:4};
+for(const [key,max]of Object.entries(structureLimits))test('codex validates every '+key+' row and size',async()=>{
+ const good=codexFixture.full[key][0];await assertSucceeds(putCodex(ADMIN,'bounds',codexDocument({[key]:Array(max).fill(good)})));
+ for(const value of [Array(max+1).fill(good),[...Array(max-1).fill(good),{...good,privateUid:'forbidden'}],null,{},'wrong'])await assertFails(putCodex(ADMIN,'bounds',codexDocument({[key]:value})));
+});
+for(const [key,row]of [
+ ['quickFacts',{label:7,value:'v'}],['quickFacts',{label:' ',value:'v'}],['quickFacts',{label:'l',value:'x'.repeat(181)}],
+ ['symbols',{name:'s',explanation:'e',imageUrl:'http://example.org/art'}],['symbols',{name:'s',explanation:'e',imageUrl:'https://user:pass@example.org/art'}],['symbols',{name:'s',explanation:'x'.repeat(701)}],
+ ['timeline',{title:'t',description:'x'.repeat(1201)}],['timeline',{title:'t',description:'d',imageUrl:'javascript:alert(1)'}],
+ ['discoveryFacts',{teaser:'?',fact:''}],['misconceptions',{statement:'s',clarification:null}],
+ ['questions',{question:'q',options:['a'],correctIndex:0,explanation:'e'}],['questions',{question:'q',options:['a','b'],correctIndex:2,explanation:'e'}],['questions',{question:'q',options:['a','b'],correctIndex:0.5,explanation:'e'}],['questions',{question:'q',options:['a',7],correctIndex:0,explanation:'e'}]
+])test('codex rejects malformed nested '+key+' '+JSON.stringify(row),async()=>{await assertFails(putCodex(ADMIN,'invalid',codexDocument({[key]:[row]})))});
+for(const extra of [{epithet:1},{epithet:'x'.repeat(121)},{classification:null},{keywords:['x'.repeat(41)]},{keywords:Array(11).fill('a')},{dilemma:{scenario:'s',question:'q',positions:['a']}},{dilemma:{scenario:'s',question:'q',positions:['a','b'],reflection:7}},{dilemma:{scenario:'s',question:'q',positions:['a','b'],privateUid:'forbidden'}}])test('codex rejects malformed identity/dilemma '+JSON.stringify(extra),async()=>{await assertFails(putCodex(ADMIN,'invalid',codexDocument(extra)))});
+test('distinct maximum discovery collections fit an atomic batch with publication',async()=>{
+ const data=codexDocument({keywords:Array.from({length:10},(_,i)=>'keyword '+i),status:'published',dilemma:{...codexFixture.full.dilemma,positions:['One','Two','Three','Four']}});
+ for(const [key,max]of Object.entries(structureLimits))data[key]=Array.from({length:max},(_,i)=>Object.fromEntries(Object.entries(codexFixture.full[key][0]).map(([field,value])=>[field,field==='imageUrl'?'https://images.example/'+key+'-'+i+'.svg':field==='options'?['One '+i,'Two '+i,'Three '+i,'Four '+i]:typeof value==='string'?value+' '+i:value])));
+ await assertSucceeds(putCodex(ADMIN,'full-limits',data));await assertSucceeds(getDocs(collection(db(null),'encyclopedia/full-limits/discovery')));
+});
+test('a malformed discovery batch cannot publish its parent or create partial content',async()=>{
+ await assertFails(putCodex(ADMIN,'failed-publication',codexDocument({status:'published',questions:[{question:'bad',options:['one'],correctIndex:0,explanation:'bad'}]})));assert.equal((await getDoc(ref(ADMIN,'encyclopedia/failed-publication'))).exists(),false);
+});
+test('unknown discovery sections, extra fields, orphan public reads and flat large fields fail closed',async()=>{
+ await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy'),codexDocument()));await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy/discovery/privateProfile'),{value:{uid:'private'}}));await assertFails(setDoc(ref(ADMIN,'encyclopedia/legacy/discovery/symbols'),{value:codexFixture.full.symbols,studentUid:'private'}));await assertFails(getDocs(collection(db(null),'encyclopedia/missing/discovery')));
+});
