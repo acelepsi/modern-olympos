@@ -130,4 +130,15 @@ jobs:
           path: ${{ runner.temp }}/codex-interactive
           retention-days: 7
           if-no-files-found: error
+      - name: Private jury participation, filters, copying and administrator contexts
+        run: node tests/jury-tracker.browser.cjs
+        env:
+          JURY_SCREENSHOT_DIR: ${{ runner.temp }}/jury-participation
+      - name: Upload synthetic administrator participation screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: jury-participation-tracker
+          path: ${{ runner.temp }}/jury-participation
+          retention-days: 7
+          if-no-files-found: error
       - run: npm run prepare:site

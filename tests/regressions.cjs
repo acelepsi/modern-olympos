@@ -47,7 +47,7 @@ function harness(file) {
     setDoc: async () => {}, updateDoc: async () => {}, addDoc: async () => {}, serverTimestamp: () => 'server-time',
     signOut: async () => {}, signInWithEmailAndPassword: async () => {},
     readingUpdates:[],setupCourtReading:()=>({reset(){for(const side of ['prosecution','defense'])get(side+'-feed').replaceChildren()},update(posts){c.readingUpdates.push(posts);if(!posts.length)for(const side of ['prosecution','defense'])get(side+'-feed').textContent='No approved submissions yet.'},fail(){},brief(value){get('defendant-charge').textContent=value}}),
-    setupSchoolAdmin:()=>({creationSchool:()=>'',reload(){},publish:async()=>{}}),createSchoolAttribution:()=>({clear(){},render(){}}),
+    createJuryTracker:()=>({clear(){},update(){},fail(){}}),setupSchoolAdmin:()=>({creationSchool:()=>'',reload(){},publish:async()=>{}}),createSchoolAttribution:()=>({clear(){},render(){}}),
     createRosterBulkConfirmation:()=>({cancel(){},ask:async()=>false}),setupCourtRoster:()=>({select(){}}),filterRoleStudents:items=>items,COUNTRIES:{},saveRoleWithRoster:async(trial,uid,role)=>{await c.setDoc(['trials',trial,'assignments',uid],{role});return false},setRosterApproval:async()=>{},revokeStudentRosters:async()=>{},setupStudentBatchAdmin(){},setupEncyclopediaAdmin(){},deleteDoc:async()=>{},
     setupCourtTabs:()=>({select(){}}),setupCourtCounters(){},updateCourtCounters(){},renderTrialProgress(){},
     createVoteConfirmation:()=>({ask:async()=>c.confirm(),cancel(){}}),
@@ -435,7 +435,7 @@ for (const existing of [true, false]) {
     await h.get('trial-form').handlers.submit({ preventDefault() {} });
     assert.equal(h.get('trial-select').value, id);
     assert.equal(h.get('trial-title').value, 'Saved title');
-    assert.deepEqual(reads.map(ref => ref.join('/')).sort(), ['schools','students',...['assignments', 'assignments','rosterPermissions', 'submissions','submissions', 'votes'].map(c => `trials/${id}/${c}`)].sort());
+    assert.deepEqual(reads.map(ref => ref.join('/')).sort(), ['schools','schools','students',...['assignments', 'assignments','rosterPermissions', 'submissions','submissions', 'votes'].map(c => `trials/${id}/${c}`)].sort());
     assert.deepEqual(writes[0].ref, ['trials', id]);
   });
 }
