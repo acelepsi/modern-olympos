@@ -45,7 +45,7 @@ export function renderChallenge(host,items){
  function show(){content.replaceChildren();
   if(index===items.length){content.append(el('h4','Challenge complete'),el('p',`You explored ${items.length} question${items.length===1?'':'s'}. Revisit the sources and compare the explanations.`),button('Restart challenge',()=>{index=0;show()}));content.querySelector('button').focus();return}
   const item=items[index],form=el('form'),group=el('fieldset'),name='challenge-'+ ++discoveryId,feedback=el('div','','discovery-feedback'),status=el('p'),actions=el('div','','discovery-actions');
-  content.append(el('p',`Question ${index+1} of ${items.length}`,'discovery-progress'));group.append(el('legend',item.question));
+  content.append(el('p',`Question ${index+1} of ${items.length}`,'discovery-progress'));const legend=el('legend',item.question);legend.tabIndex=-1;group.append(legend);
   const radios=item.options.map((option,i)=>{const label=el('label'),radio=el('input');radio.type='radio';radio.name=name;radio.value=String(i);radio.required=true;label.append(radio,el('span',option));group.append(label);return radio});
   const submit=el('button','Check answer');submit.type='submit';const retry=button('Retry question',()=>{for(const radio of radios)radio.checked=false;feedback.hidden=true;retry.hidden=true;next.disabled=true;radios[0].focus()}),next=button(index===items.length-1?'Finish challenge':'Next question',()=>{index++;show();content.querySelector('legend,button')?.focus()});retry.hidden=true;next.disabled=true;
   status.setAttribute('role','status');feedback.append(status);feedback.hidden=true;actions.append(submit,retry,next);form.append(group,actions,feedback);content.append(form);
