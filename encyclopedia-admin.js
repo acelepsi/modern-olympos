@@ -1,11 +1,14 @@
-import {DISCOVERY_FIELDS,splitDiscovery,discoveryData} from './encyclopedia-structure.js';
+import {DISCOVERY_FIELDS,discoveryData} from './encyclopedia-structure.js';
 import {setupStructuredEditor} from './encyclopedia-editor.js';
 import {ENTRY_LIMITS,validateEntry} from './encyclopedia-data.js';
+import {saveCharacter} from './encyclopedia-save.js';
+import {setupContentStudio} from './encyclopedia-studio.js';
 // Receives the existing administrator client; never initializes a second Auth session.
 export function setupEncyclopediaAdmin(api){
  const $=id=>document.getElementById(id),fields=[...Object.keys(ENTRY_LIMITS),'status'];
  let revision=0,selection=0,authorized=false,entries=[],selected=null,newId=null;
  const pending=new Set(),loaded=new Set(),structured=setupStructuredEditor();
+ const studio=setupContentStudio(api,{onImported(id,data){entries=entries.filter(entry=>entry.id!==id).concat({id,...data});loaded.add(id);options();},onOpen:id=>edit(id)});
  const message=value=>{$('entry-feedback').textContent=value};
  const context=()=>({revision,selection,uid:api.auth.currentUser?.uid,id:selected||newId});
  const current=c=>authorized&&c.revision===revision&&c.uid===api.auth.currentUser?.uid;
@@ -23,14 +26,14 @@ export function setupEncyclopediaAdmin(api){
   finally{if(current(c))controls()}
  }
  api.onAuthStateChanged(api.auth,async user=>{
-  const request=++revision;authorized=false;entries=[];loaded.clear();selected=null;newId=null;selection++;structured.fill({});$('entry-select').replaceChildren();for(const key of fields)$('entry-'+key).value=key==='status'?'draft':'';controls();message(user?'Checking encyclopedia access…':'');
+  const request=++revision;authorized=false;studio.authorize(false);entries=[];loaded.clear();selected=null;newId=null;selection++;structured.fill({});$('entry-select').replaceChildren();for(const key of fields)$('entry-'+key).value=key==='status'?'draft':'';controls();message(user?'Checking encyclopedia access…':'');
   if(!user)return;
   try{
    const profile=await api.getDocFromServer(api.doc(api.db,'students',user.uid));if(request!==revision||api.auth.currentUser?.uid!==user.uid)return;
    if(!profile.exists()||profile.data().active!==true||profile.data().accountType!=='teacher'){message('Encyclopedia editing requires the designated administrator.');return}
    // Unfiltered list is administrator-only in rules, even for another teacher account.
    const result=await api.getDocsFromServer(api.collection(api.db,'encyclopedia'));if(request!==revision||api.auth.currentUser?.uid!==user.uid)return;
-   authorized=true;entries=result.docs.map(item=>({id:item.id,...item.data()}));options();edit(null);message('Encyclopedia access verified. Create an entry or select one to edit.');
+   authorized=true;studio.authorize(true);entries=result.docs.map(item=>({id:item.id,...item.data()}));options();edit(null);message('Encyclopedia access verified. Create an entry or select one to edit.');
   }catch(error){if(request===revision)message('Encyclopedia access unavailable: '+(error.code||error.message))}
  });
  $('entry-select').addEventListener('change',()=>edit($('entry-select').value));$('entry-new').addEventListener('click',()=>{if(authorized)edit(null)});$('entry-refresh').addEventListener('click',()=>{if(authorized)return refresh()});
@@ -42,8 +45,7 @@ export function setupEncyclopediaAdmin(api){
   try{
    if(data.relatedTrialId){const trial=await api.getDocFromServer(api.doc(api.db,'trials',data.relatedTrialId));if(!same(c))return;if(!trial.exists())throw Error('Related trial ID does not exist.')}
    if(!same(c))return;
-   const before=entries.find(entry=>entry.id===selected),{parent,discovery}=splitDiscovery(data),hasDiscovery=DISCOVERY_FIELDS.some(key=>key in data||before&&key in before);
-   if(hasDiscovery){if(!api.writeBatch)throw Error('Atomic discovery saving is unavailable. Reload the administrator page.');const batch=api.writeBatch(api.db);batch.set(api.doc(api.db,'encyclopedia',c.id),parent);for(const key of DISCOVERY_FIELDS){const ref=api.doc(api.db,'encyclopedia',c.id,'discovery',key);if(key in discovery)batch.set(ref,{value:discovery[key]});else batch.delete(ref)}await batch.commit()}else await api.setDoc(api.doc(api.db,'encyclopedia',c.id),parent);
+   await saveCharacter(api,c.id,data,{before:entries.find(entry=>entry.id===selected)||{},current:()=>same(c)});
    if(!current(c))return;loaded.add(c.id);entries=entries.filter(entry=>entry.id!==c.id).concat({id:c.id,...data});
    if(same(c)){selected=c.id;newId=null;options();message(data.status==='published'?'Entry published.':'Private draft saved.')}else options();
   }catch(error){if(same(c))message('Save not confirmed: '+(error.code||error.message)+'. Reload entries to verify before retrying.')}

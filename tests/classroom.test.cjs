@@ -72,7 +72,9 @@ test('launch preparation exposes only public assets and substitutes rules withou
   await prepareLaunch('TeacherAuthUid123456789',temp);await verifyLaunch(temp);
   assert.deepEqual((await fsp.readdir(path.join(temp,'dist'))).sort(),[...PUBLIC_FILES].sort());
   assert.equal(await fsp.readFile(path.join(temp,'firestore.rules'),'utf8'),original);
-  assert.ok(!PUBLIC_FILES.some(file=>/rules|local|seed|test|json|md/i.test(file)));
+  const studioDownloads=new Set(['codex-import.schema.json','codex-import-blank.json','codex-import-athena.json','codex-import-batch.json','codex-authoring-guide.md']);
+  assert.ok(!PUBLIC_FILES.filter(file=>!studioDownloads.has(file)).some(file=>/rules|local|seed|test|json|md/i.test(file)));
+  assert.ok(PUBLIC_FILES.filter(file=>/\.(json|md)$/.test(file)).every(file=>studioDownloads.has(file)));
   for(const uid of ['REPLACE_WITH_ADMIN_UID','PASTE_TEACHER_UID_HERE','YOUR_TEACHER_UID','synthetic-admin',"bad' UID",''])assert.throws(()=>rulesForAdmin(original,uid));
   await fsp.writeFile(path.join(temp,'.launch','firestore.rules'),'stale rules');await assert.rejects(verifyLaunch(temp));
   await fsp.writeFile(path.join(temp,'dist','private.json'),'private');await assert.rejects(prepareSite(temp),/Unexpected file/);

@@ -141,4 +141,15 @@ jobs:
           path: ${{ runner.temp }}/jury-participation
           retention-days: 7
           if-no-files-found: error
+      - name: Content Studio imports, private drafts, retries and account isolation in Chrome
+        run: node tests/content-studio.browser.cjs
+        env:
+          STUDIO_SCREENSHOT_DIR: ${{ runner.temp }}/content-studio
+      - name: Upload synthetic Content Studio desktop and mobile screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: mythology-content-studio
+          path: ${{ runner.temp }}/content-studio
+          retention-days: 7
+          if-no-files-found: error
       - run: npm run prepare:site
