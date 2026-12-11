@@ -38,7 +38,7 @@ export async function loadEncyclopedia(){
   const snapshot=await getDocsFromServer(query(collection(db,'encyclopedia'),where('status','==','published')));if(request!==generation)return;
   entries=snapshot.docs.flatMap(item=>{try{const entry=validateEntry(item.data());return entry.status==='published'?[{id:item.id,...entry}]:[]}catch{return []}});
   const previous=$('tradition-filter').value;$('tradition-filter').replaceChildren();const all=text('option','All traditions');all.value='';$('tradition-filter').append(all);for(const tradition of entryTraditions(entries)){const option=text('option',tradition);option.value=tradition;$('tradition-filter').append(option)}$('tradition-filter').value=entryTraditions(entries).includes(previous)?previous:'';
-  renderEncyclopedia();$('encyclopedia-status').textContent=entries.length?'Teacher-published research entries. Sources and perspectives are supplied by the teacher.':'No character entries have been published yet. The classroom guide remains available in How It Works.';
+  renderEncyclopedia();$('encyclopedia-status').textContent=entries.length?'':'No character entries have been published yet. The classroom guide remains available in How It Works.';
   const ids=[...new Set(entries.map(item=>item.relatedTrialId).filter(Boolean))];
   if(ids.length){
    const active=await getDocFromServer(doc(db,'settings','currentTrial')).catch(()=>null);if(request!==generation)return;const activeId=active?(active.exists()?active.data().trialId:null):undefined;

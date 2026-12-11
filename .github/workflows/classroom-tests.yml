@@ -50,6 +50,7 @@ jobs:
             /encyclopedia.js
             /encyclopedia-data.js
             /encyclopedia.css
+            /encyclopedia-view.js
       - name: Baseline hero screenshots with the same synthetic case
         if: github.event_name == 'pull_request'
         run: node tests/dossier-layout.browser.cjs
@@ -116,6 +117,17 @@ jobs:
         with:
           name: mythological-codex-visuals
           path: ${{ runner.temp }}/mythological-codex
+          retention-days: 7
+          if-no-files-found: error
+      - name: Interactive codex, private administrator preview and structured editor in Chrome
+        run: node tests/codex-interactive.browser.cjs
+        env:
+          INTERACTIVE_SCREENSHOT_DIR: ${{ runner.temp }}/codex-interactive
+      - name: Upload enriched character profiles and administrator editor screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-interactive-mythology
+          path: ${{ runner.temp }}/codex-interactive
           retention-days: 7
           if-no-files-found: error
       - run: npm run prepare:site

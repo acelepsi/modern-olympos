@@ -296,8 +296,119 @@ service cloud.firestore {
   }
 
   match /encyclopedia/{characterId} {
+   // Optional discovery data: bounded lists, exact maps, no new readers or writers.
+   function codexText(v,n,optional) { return v is string && v.size() <= n && (optional || v.trim().size() > 0); }
+   function codexImage(v) { return codexText(v,2000,true) && (v == '' || v.matches('^https://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$')); }
+   function codexKeywords(v) { return v is list && v.size() >= 0 && v.size() <= 10
+     && (v.size() <= 0 || codexText(v[0],40,false))
+     && (v.size() <= 1 || codexText(v[1],40,false))
+     && (v.size() <= 2 || codexText(v[2],40,false))
+     && (v.size() <= 3 || codexText(v[3],40,false))
+     && (v.size() <= 4 || codexText(v[4],40,false))
+     && (v.size() <= 5 || codexText(v[5],40,false))
+     && (v.size() <= 6 || codexText(v[6],40,false))
+     && (v.size() <= 7 || codexText(v[7],40,false))
+     && (v.size() <= 8 || codexText(v[8],40,false))
+     && (v.size() <= 9 || codexText(v[9],40,false))
+   ; }
+   function codexOptions(v) { return v is list && v.size() >= 2 && v.size() <= 4
+     && (v.size() <= 0 || codexText(v[0],180,false))
+     && (v.size() <= 1 || codexText(v[1],180,false))
+     && (v.size() <= 2 || codexText(v[2],180,false))
+     && (v.size() <= 3 || codexText(v[3],180,false))
+   ; }
+   function codexPositions(v) { return v is list && v.size() >= 2 && v.size() <= 4
+     && (v.size() <= 0 || codexText(v[0],220,false))
+     && (v.size() <= 1 || codexText(v[1],220,false))
+     && (v.size() <= 2 || codexText(v[2],220,false))
+     && (v.size() <= 3 || codexText(v[3],220,false))
+   ; }
+   function codexQuickFactsRow(v) { return v is map && v.keys().hasOnly(['label', 'value']) && v.keys().hasAll(['label', 'value'])
+     && codexText(v.label,60,false)
+     && codexText(v.value,180,false)
+   ; }
+   function codexQuickFacts(v) { return v is list && v.size() <= 6
+     && (v.size() <= 0 || codexQuickFactsRow(v[0]))
+     && (v.size() <= 1 || codexQuickFactsRow(v[1]))
+     && (v.size() <= 2 || codexQuickFactsRow(v[2]))
+     && (v.size() <= 3 || codexQuickFactsRow(v[3]))
+     && (v.size() <= 4 || codexQuickFactsRow(v[4]))
+     && (v.size() <= 5 || codexQuickFactsRow(v[5]))
+   ; }
+   function codexSymbolsRow(v) { return v is map && v.keys().hasOnly(['name', 'explanation', 'imageUrl', 'source']) && v.keys().hasAll(['name', 'explanation'])
+     && codexText(v.name,80,false)
+     && codexText(v.explanation,700,false)
+     && codexImage(v.get('imageUrl',''))
+     && codexText(v.get('source',''),300,true)
+   ; }
+   function codexSymbols(v) { return v is list && v.size() <= 4
+     && (v.size() <= 0 || codexSymbolsRow(v[0]))
+     && (v.size() <= 1 || codexSymbolsRow(v[1]))
+     && (v.size() <= 2 || codexSymbolsRow(v[2]))
+     && (v.size() <= 3 || codexSymbolsRow(v[3]))
+   ; }
+   function codexTimelineRow(v) { return v is map && v.keys().hasOnly(['title', 'description', 'imageUrl', 'source']) && v.keys().hasAll(['title', 'description'])
+     && codexText(v.title,100,false)
+     && codexText(v.description,1200,false)
+     && codexImage(v.get('imageUrl',''))
+     && codexText(v.get('source',''),300,true)
+   ; }
+   function codexTimeline(v) { return v is list && v.size() <= 6
+     && (v.size() <= 0 || codexTimelineRow(v[0]))
+     && (v.size() <= 1 || codexTimelineRow(v[1]))
+     && (v.size() <= 2 || codexTimelineRow(v[2]))
+     && (v.size() <= 3 || codexTimelineRow(v[3]))
+     && (v.size() <= 4 || codexTimelineRow(v[4]))
+     && (v.size() <= 5 || codexTimelineRow(v[5]))
+   ; }
+   function codexDiscoveryFactsRow(v) { return v is map && v.keys().hasOnly(['teaser', 'fact', 'source']) && v.keys().hasAll(['fact'])
+     && codexText(v.get('teaser',''),180,true)
+     && codexText(v.fact,700,false)
+     && codexText(v.get('source',''),300,true)
+   ; }
+   function codexDiscoveryFacts(v) { return v is list && v.size() <= 4
+     && (v.size() <= 0 || codexDiscoveryFactsRow(v[0]))
+     && (v.size() <= 1 || codexDiscoveryFactsRow(v[1]))
+     && (v.size() <= 2 || codexDiscoveryFactsRow(v[2]))
+     && (v.size() <= 3 || codexDiscoveryFactsRow(v[3]))
+   ; }
+   function codexMisconceptionsRow(v) { return v is map && v.keys().hasOnly(['statement', 'clarification', 'source']) && v.keys().hasAll(['statement', 'clarification'])
+     && codexText(v.statement,220,false)
+     && codexText(v.clarification,1000,false)
+     && codexText(v.get('source',''),300,true)
+   ; }
+   function codexMisconceptions(v) { return v is list && v.size() <= 4
+     && (v.size() <= 0 || codexMisconceptionsRow(v[0]))
+     && (v.size() <= 1 || codexMisconceptionsRow(v[1]))
+     && (v.size() <= 2 || codexMisconceptionsRow(v[2]))
+     && (v.size() <= 3 || codexMisconceptionsRow(v[3]))
+   ; }
+   function codexQuestionsRow(v) { return v is map && v.keys().hasOnly(['question', 'options', 'correctIndex', 'explanation', 'source']) && v.keys().hasAll(['question', 'options', 'correctIndex', 'explanation'])
+     && codexText(v.question,220,false)
+     && codexOptions(v.options)
+     && v.correctIndex is int && v.correctIndex >= 0 && v.correctIndex < v.options.size()
+     && codexText(v.explanation,700,false)
+     && codexText(v.get('source',''),300,true)
+   ; }
+   function codexQuestions(v) { return v is list && v.size() <= 4
+     && (v.size() <= 0 || codexQuestionsRow(v[0]))
+     && (v.size() <= 1 || codexQuestionsRow(v[1]))
+     && (v.size() <= 2 || codexQuestionsRow(v[2]))
+     && (v.size() <= 3 || codexQuestionsRow(v[3]))
+   ; }
+   function codexDilemma(v) { return v is map && v.keys().hasOnly(['scenario','question','positions','reflection']) && v.keys().hasAll(['scenario','question','positions']) && codexText(v.scenario,1200,false) && codexText(v.question,250,false) && codexPositions(v.positions) && codexText(v.get('reflection',''),500,true); }
+   function validCodex(d) { return (!('epithet' in d) || codexText(d.epithet,120,true)) && (!('classification' in d) || codexText(d.classification,80,true)) && (!('keywords' in d) || codexKeywords(d.keywords))
+     && (!('quickFacts' in d) || codexQuickFacts(d.quickFacts))
+     && (!('symbols' in d) || codexSymbols(d.symbols))
+     && (!('timeline' in d) || codexTimeline(d.timeline))
+     && (!('discoveryFacts' in d) || codexDiscoveryFacts(d.discoveryFacts))
+     && (!('misconceptions' in d) || codexMisconceptions(d.misconceptions))
+     && (!('questions' in d) || codexQuestions(d.questions))
+     && (!('dilemma' in d) || codexDilemma(d.dilemma)); }
+
    function validEntry() { return characterId.matches('^[A-Za-z0-9_-]{1,80}$')
-     && request.resource.data.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
+     && request.resource.data.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status','epithet','classification','keywords','quickFacts','symbols','timeline','discoveryFacts','misconceptions','questions','dilemma'])
+     && validCodex(request.resource.data)
      && request.resource.data.keys().hasAll(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
      && request.resource.data.name is string && request.resource.data.name.trim().size() > 0 && request.resource.data.name.size() <= 100
      && request.resource.data.tradition is string && request.resource.data.tradition.trim().size() > 0 && request.resource.data.tradition.size() <= 80

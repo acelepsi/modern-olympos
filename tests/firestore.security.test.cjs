@@ -820,3 +820,31 @@ test('ballot racing closure either commits before closure or is rejected; no lat
 });
 
 test('closing an open jury period requires its permanent seal even through direct administrator writes',async()=>{await updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:true});await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false}));await assertSucceeds(updateDoc(ref(ADMIN,'trials/case-a'),{votingOpen:false,votingClosed:true}));await assertFails(updateDoc(ref(ADMIN,'trials/case-a'),{votingClosed:false,votingOpen:true}));});
+
+// Optional Codex Package B fields use the same administrator and published-only boundary.
+const codexFixture=require('./fixtures/codex-structured.cjs');
+const codexDocument=extra=>encyclopediaEntry({...codexFixture.full,...extra});
+test('structured codex draft, preview-free saving, publish, legacy update and unpublish stay compatible',async()=>{
+ const refPath=ref(ADMIN,'encyclopedia/enriched');await assertSucceeds(setDoc(refPath,codexDocument()));await assertFails(getDoc(ref(null,'encyclopedia/enriched')));
+ await assertSucceeds(updateDoc(refPath,{status:'published'}));await assertSucceeds(getDoc(ref(null,'encyclopedia/enriched')));await assertSucceeds(updateDoc(refPath,{status:'draft'}));await assertFails(getDoc(ref(null,'encyclopedia/enriched')));
+ await assertSucceeds(setDoc(ref(ADMIN,'encyclopedia/legacy'),encyclopediaEntry()));await assertSucceeds(updateDoc(ref(ADMIN,'encyclopedia/legacy'),{name:'Updated legacy',...codexFixture.full}));
+});
+for(const uid of [null,'prosecutor','defender','juror','observer','other-teacher'])test('structured codex remains administrator-only: '+uid,async()=>{await assertFails(setDoc(ref(uid,'encyclopedia/enriched'),codexDocument({status:'published'})))});
+const structureLimits={quickFacts:6,symbols:4,timeline:6,discoveryFacts:4,misconceptions:4,questions:4};
+for(const [key,max]of Object.entries(structureLimits)){
+ test('codex validates every '+key+' row and size',async()=>{
+  const good=codexFixture.full[key][0];await assertSucceeds(setDoc(ref(ADMIN,'encyclopedia/bounds'),codexDocument({[key]:Array(max).fill(good)})));
+  for(const list of [Array(max+1).fill(good),[...Array(max-1).fill(good),{...good,privateUid:'must be rejected'}],null,{},'wrong'])await assertFails(setDoc(ref(ADMIN,'encyclopedia/bounds'),codexDocument({[key]:list})));
+ });
+}
+for(const [key,row]of [
+ ['quickFacts',{label:7,value:'v'}],['quickFacts',{label:' ',value:'v'}],['quickFacts',{label:'l',value:'x'.repeat(181)}],
+ ['symbols',{name:'s',explanation:'e',imageUrl:'http://example.org/art'}],['symbols',{name:'s',explanation:'e',imageUrl:'https://user:pass@example.org/art'}],['symbols',{name:'s',explanation:'x'.repeat(701)}],
+ ['timeline',{title:'t',description:'x'.repeat(1201)}],['timeline',{title:'t',description:'d',imageUrl:'javascript:alert(1)'}],
+ ['discoveryFacts',{teaser:'?',fact:''}],['misconceptions',{statement:'s',clarification:null}],
+ ['questions',{question:'q',options:['a'],correctIndex:0,explanation:'e'}],['questions',{question:'q',options:['a','b'],correctIndex:2,explanation:'e'}],['questions',{question:'q',options:['a','b'],correctIndex:0.5,explanation:'e'}],['questions',{question:'q',options:['a',7],correctIndex:0,explanation:'e'}]
+])test('codex rejects malformed nested '+key+' '+JSON.stringify(row),async()=>{await assertFails(setDoc(ref(ADMIN,'encyclopedia/invalid-structured'),codexDocument({[key]:[row]})))});
+for(const extra of [{epithet:1},{epithet:'x'.repeat(121)},{classification:null},{keywords:['x'.repeat(41)]},{keywords:Array(11).fill('a')},{dilemma:{scenario:'s',question:'q',positions:['a']}},{dilemma:{scenario:'s',question:'q',positions:['a','b'],reflection:7}},{dilemma:{scenario:'s',question:'q',positions:['a','b'],privateUid:'forbidden'}}])test('codex rejects malformed identity/dilemma '+JSON.stringify(extra),async()=>{await assertFails(setDoc(ref(ADMIN,'encyclopedia/invalid-identity'),codexDocument(extra)))});
+test('maximum populated codex collections fit the rule expression budget together',async()=>{
+ const data=codexDocument({keywords:Array(10).fill('keyword'),status:'published'});for(const [key,max]of Object.entries(structureLimits))data[key]=Array(max).fill(codexFixture.full[key][0]);await assertSucceeds(setDoc(ref(ADMIN,'encyclopedia/full-limits'),data));
+});
