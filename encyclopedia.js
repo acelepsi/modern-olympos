@@ -1,3 +1,4 @@
+import {discoveryData} from './encyclopedia-structure.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
 import {getAuth,initializeAuth,inMemoryPersistence,connectAuthEmulator} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
 import {getFirestore,connectFirestoreEmulator,collection,query,where,getDocsFromServer,doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
@@ -8,7 +9,7 @@ const {db}=initializeFirebaseClient({initializeApp,getAuth,initializeAuth,inMemo
 const $=id=>document.getElementById(id);
 let entries=[],related=new Map(),generation=0;
 function text(tag,value,className){const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node}
-let profile=null;
+let profile=null;const discoveryLoaded=new Set(),discoveryPending=new Set();
 export function renderEncyclopedia(){
  const list=$('encyclopedia-list'),detail=$('encyclopedia-detail');
  const selected=new URLSearchParams(location.search).get('character');$('encyclopedia-search-mount').hidden=!!selected;$('encyclopedia-browser').hidden=!!selected;$('encyclopedia-back').hidden=!selected;detail.hidden=!selected;
@@ -17,6 +18,7 @@ export function renderEncyclopedia(){
   list.replaceChildren();const entry=entries.find(item=>item.id===selected);
   $('encyclopedia-back').hidden=!!entry;
   if(!entry){profile=null;detail.replaceChildren(text('p','That published character entry is unavailable. Return to the gallery to choose another.'));return}
+  if(!discoveryLoaded.has(entry.id)){detail.replaceChildren(text('p','Loading character discovery…'));if(!discoveryPending.has(entry.id))loadDiscovery(entry,generation);return}
   if(profile?.entry===entry){renderRelatedCase(profile.court,related.get(entry.relatedTrialId));return}
   profile=renderCodexProfile(detail,entry,related.get(entry.relatedTrialId));return;
  }
@@ -27,13 +29,19 @@ export function renderEncyclopedia(){
  renderCodexGallery(list,matches,related);
  if(focused)Array.from(list.querySelectorAll('[data-character]')).find(node=>node.getAttribute('data-character')===focused)?.focus();
 }
+async function loadDiscovery(entry,request){
+ discoveryPending.add(entry.id);
+ try{const snapshot=await getDocsFromServer(collection(db,'encyclopedia',entry.id,'discovery'));if(request!==generation)return;Object.assign(entry,validateEntry({...entry,...discoveryData(snapshot)}));discoveryLoaded.add(entry.id)}
+ catch{if(request!==generation)return;discoveryLoaded.add(entry.id);if(new URLSearchParams(location.search).get('character')===entry.id)$('encyclopedia-status').textContent='Discovery content could not be loaded. Research remains available; refresh to retry.'}
+ finally{if(request===generation){discoveryPending.delete(entry.id);if(new URLSearchParams(location.search).get('character')===entry.id){renderEncyclopedia();if(document.activeElement===document.body)$('codex-character-name')?.focus()}}}
+}
 function navigateCharacter(id){
  const url=new URL(location.href);if(id)url.searchParams.set('character',id);else url.searchParams.delete('character');
  history.pushState(null,'',url);renderEncyclopedia();
  const focus=id?$('codex-character-name'):$('character-search');focus?.focus();window.scrollTo(0,0);
 }
 export async function loadEncyclopedia(){
- const request=++generation;entries=[];related=new Map();profile=null;$('codex-random').disabled=true;$('encyclopedia-list').replaceChildren();$('encyclopedia-detail').replaceChildren();$('encyclopedia-status').textContent='Loading published characters…';$('encyclopedia-page').setAttribute('aria-busy','true');$('encyclopedia-refresh').disabled=true;
+ const request=++generation;entries=[];related=new Map();profile=null;discoveryLoaded.clear();discoveryPending.clear();$('codex-random').disabled=true;$('encyclopedia-list').replaceChildren();$('encyclopedia-detail').replaceChildren();$('encyclopedia-status').textContent='Loading published characters…';$('encyclopedia-page').setAttribute('aria-busy','true');$('encyclopedia-refresh').disabled=true;
  try{
   const snapshot=await getDocsFromServer(query(collection(db,'encyclopedia'),where('status','==','published')));if(request!==generation)return;
   entries=snapshot.docs.flatMap(item=>{try{const entry=validateEntry(item.data());return entry.status==='published'?[{id:item.id,...entry}]:[]}catch{return []}});

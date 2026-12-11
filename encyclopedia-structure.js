@@ -33,3 +33,9 @@ export function validateStructure(input){
  }
  return out;
 }
+
+// Large validated groups are independent atomic-batch documents to stay within
+// Firestore's per-operation expression budget. Identity/quick facts stay on the parent.
+export const DISCOVERY_FIELDS=Object.freeze(['symbols','timeline','discoveryFacts','misconceptions','questions','dilemma']);
+export function splitDiscovery(entry){const parent={...entry},discovery={};for(const key of DISCOVERY_FIELDS){if(key in parent){discovery[key]=parent[key];delete parent[key]}}return {parent,discovery}}
+export function discoveryData(snapshot){const data={};for(const item of snapshot.docs){if(!DISCOVERY_FIELDS.includes(item.id))continue;const row=item.data();if(!row||Object.keys(row).length!==1||!Object.hasOwn(row,'value'))throw Error('Invalid discovery document.');data[item.id]=row.value}return data}

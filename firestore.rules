@@ -436,18 +436,14 @@ service cloud.firestore {
     let value = v; return value is map && value.keys().hasOnly(['scenario','question','positions','reflection']) && value.scenario.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && value.scenario.trim().size() > 0 && value.question.matches('^[\\s\\S]{1,250}$') && value.question.trim().size() > 0 && codexPositions(value.positions) && value.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
    function validCodex() {
     let d = request.resource.data;
-    return (!('epithet' in d) || d.epithet.matches('^[\\s\\S]{0,120}$')) && (!('classification' in d) || d.classification.matches('^[\\s\\S]{0,80}$')) && (!('keywords' in d) || codexKeywords(d.keywords))
-     && (!('quickFacts' in d) || codexQuickFacts(d.quickFacts))
-     && (!('symbols' in d) || codexSymbols(d.symbols))
-     && (!('timeline' in d) || codexTimeline(d.timeline))
-     && (!('discoveryFacts' in d) || codexDiscoveryFacts(d.discoveryFacts))
-     && (!('misconceptions' in d) || codexMisconceptions(d.misconceptions))
-     && (!('questions' in d) || codexQuestions(d.questions))
-     && (!('dilemma' in d) || codexDilemma(d.dilemma)); }
+    return (!('epithet' in d) || d.epithet.matches('^[\\s\\S]{0,120}$'))
+     && (!('classification' in d) || d.classification.matches('^[\\s\\S]{0,80}$'))
+     && (!('keywords' in d) || codexKeywords(d.keywords))
+     && (!('quickFacts' in d) || codexQuickFacts(d.quickFacts)); }
    function validEntry() {
     let d = request.resource.data;
     return characterId.matches('^[A-Za-z0-9_-]{1,80}$')
-     && d.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status','epithet','classification','keywords','quickFacts','symbols','timeline','discoveryFacts','misconceptions','questions','dilemma'])
+     && d.keys().hasOnly(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status','epithet','classification','keywords','quickFacts'])
      && validCodex()
      && d.keys().hasAll(['name','tradition','introduction','biography','actions','perspectives','portraitUrl','sources','relatedTrialId','status'])
      && d.name is string && d.name.trim().size() > 0 && d.name.size() <= 100
@@ -469,6 +465,22 @@ service cloud.firestore {
    allow get, list: if admin() || resource.data.status == 'published';
    allow create, update: if admin() && validEntry();
    allow delete: if admin();
+   // Public discovery belongs only to a published character; drafts stay administrator-only.
+   match /discovery/{section} {
+    function validDiscovery() {
+     let data = request.resource.data;
+     return data.keys().hasOnly(['value']) && data.keys().hasAll(['value']) &&
+      (section == 'symbols' ? codexSymbols(data.value) :
+       section == 'timeline' ? codexTimeline(data.value) :
+       section == 'discoveryFacts' ? codexDiscoveryFacts(data.value) :
+       section == 'misconceptions' ? codexMisconceptions(data.value) :
+       section == 'questions' ? codexQuestions(data.value) :
+       section == 'dilemma' ? codexDilemma(data.value) : false);
+    }
+    allow get, list: if admin() || get(/databases/$(database)/documents/encyclopedia/$(characterId)).data.status == 'published';
+    allow create, update: if admin() && validDiscovery();
+    allow delete: if admin();
+   }
   }
   match /arguments/{id} { allow read: if true; allow write: if false; }
   match /verdicts/{id} { allow read, write: if false; }
