@@ -46,6 +46,10 @@ jobs:
             /court-reading.js
             /court-ui.js
             /school-attribution.js
+            /who-is-who.html
+            /encyclopedia.js
+            /encyclopedia-data.js
+            /encyclopedia.css
       - name: Baseline hero screenshots with the same synthetic case
         if: github.event_name == 'pull_request'
         run: node tests/dossier-layout.browser.cjs
@@ -95,6 +99,23 @@ jobs:
         with:
           name: public-typography-consistency
           path: ${{ runner.temp }}/public-typography
+          retention-days: 7
+          if-no-files-found: error
+      - name: Baseline codex gallery and profiles with synthetic research
+        if: github.event_name == 'pull_request'
+        run: node tests/codex.browser.cjs
+        env:
+          CODEX_BASELINE_DIR: ${{ github.workspace }}/dossier-baseline
+          CODEX_SCREENSHOT_DIR: ${{ runner.temp }}/mythological-codex/before
+      - name: Mythological codex modules, keyboard navigation and responsive layouts
+        run: node tests/codex.browser.cjs
+        env:
+          CODEX_SCREENSHOT_DIR: ${{ runner.temp }}/mythological-codex/after
+      - name: Upload synthetic codex before-and-after gallery and profile screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: mythological-codex-visuals
+          path: ${{ runner.temp }}/mythological-codex
           retention-days: 7
           if-no-files-found: error
       - run: npm run prepare:site
