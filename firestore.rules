@@ -361,7 +361,7 @@ service cloud.firestore {
    ; }
    function codexTimelineRow(v) { return v is map && v.keys().hasOnly(['title', 'description', 'imageUrl', 'source'])
      && v.title.matches('^[\\s\\S]{1,100}$') && v.title.trim().size() > 0
-     && v.description.matches('^[\\s\\S]{1,1200}$') && v.description.trim().size() > 0
+     && v.description.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && v.description.trim().size() > 0
      && codexImage(v.get('imageUrl',''))
      && v.get('source','').matches('^[\\s\\S]{0,300}$')
    ; }
@@ -416,7 +416,7 @@ service cloud.firestore {
      && (count <= 2 || codexQuestionsRow(v[2]))
      && (count <= 3 || codexQuestionsRow(v[3]))
    ; }
-   function codexDilemma(v) { return v is map && v.keys().hasOnly(['scenario','question','positions','reflection']) && v.scenario.matches('^[\\s\\S]{1,1200}$') && v.scenario.trim().size() > 0 && v.question.matches('^[\\s\\S]{1,250}$') && v.question.trim().size() > 0 && codexPositions(v.positions) && v.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
+   function codexDilemma(v) { return v is map && v.keys().hasOnly(['scenario','question','positions','reflection']) && v.scenario.matches('^[\\s\\S]{0,600}[\\s\\S]{0,600}$') && v.scenario.trim().size() > 0 && v.question.matches('^[\\s\\S]{1,250}$') && v.question.trim().size() > 0 && codexPositions(v.positions) && v.get('reflection','').matches('^[\\s\\S]{0,500}$'); }
    function validCodex(d) { return (!('epithet' in d) || d.epithet.matches('^[\\s\\S]{0,120}$')) && (!('classification' in d) || d.classification.matches('^[\\s\\S]{0,80}$')) && (!('keywords' in d) || codexKeywords(d.keywords))
      && (!('quickFacts' in d) || codexQuickFacts(d.quickFacts))
      && (!('symbols' in d) || codexSymbols(d.symbols))

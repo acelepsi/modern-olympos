@@ -5,7 +5,7 @@ import {renderDiscoveryOverview,renderSymbols,renderTimeline,renderPerspectives,
 
 // Presentation keys only: teacher-defined tradition labels remain untouched.
 export function traditionTheme(value){
- const label=normalizeSearch(value);
+ const label=normalizeSearch(String(value).toLowerCase());
  const aliases={greek:['greek','greece'],egyptian:['egyptian','egypt'],roman:['roman','rome'],norse:['norse','nordic'],mesopotamian:['mesopotamian','mesopotamia'],celtic:['celtic','celt']};
  for(const [theme,words]of Object.entries(aliases))if(words.some(word=>label===word||label===word+' mythology'||label===word+' tradition'))return theme;
  return 'default';
